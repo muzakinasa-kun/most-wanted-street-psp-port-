@@ -103,26 +103,53 @@ void lamp(int x, int frame)
 
 
 /* Player car */
-void playerCar(int cx)
+
+void playerCar(int cx, int braking)
 {
-    /* Wheels */
-    quad(cx - 35, 225, cx - 24, 263, 0xFF080808);
-    quad(cx + 24, 225, cx + 35, 263, 0xFF080808);
+    /* Tires */
+    quad(cx - 37, 222, cx - 25, 263, 0xFF050505);
+    quad(cx + 25, 222, cx + 37, 263, 0xFF050505);
 
-    /* Body */
-    quad(cx - 29, 215, cx + 29, 267, 0xFF1010B0);
+    /* Sport body */
+    quad(cx - 30, 218, cx + 30, 267, 0xFF1010A8);
 
-    /* Roof */
-    quad(cx - 23, 199, cx + 23, 237, 0xFF2020D8);
+    /* Side body details */
+    quad(cx - 33, 235, cx - 29, 258, 0xFF3030D0);
+    quad(cx + 29, 235, cx + 33, 258, 0xFF3030D0);
 
-    /* Windows */
-    quad(cx - 18, 204, cx + 18, 222, 0xFF707F88);
-    quad(cx - 20, 225, cx + 20, 234, 0xFF303840);
+    /* Roof and cabin */
+    quad(cx - 24, 198, cx + 24, 239, 0xFF2020D8);
 
-    /* Lights */
-    quad(cx - 25, 254, cx - 17, 262, 0xFF3030FF);
-    quad(cx + 17, 254, cx + 25, 262, 0xFF3030FF);
+    /* Rear window */
+    quad(cx - 18, 203, cx + 18, 220, 0xFF607080);
+
+    /* Front windshield */
+    quad(cx - 20, 224, cx + 20, 237, 0xFF80909A);
+
+    /* Mirrors */
+    quad(cx - 34, 220, cx - 26, 228, 0xFF101080);
+    quad(cx + 26, 220, cx + 34, 228, 0xFF101080);
+
+    /* Spoiler */
+    quad(cx - 32, 215, cx + 32, 220, 0xFF080808);
+    quad(cx - 27, 211, cx + 27, 215, 0xFF202020);
+
+    /* Rear lights */
+    if (braking)
+    {
+        quad(cx - 27, 253, cx - 17, 263, 0xFF2020FF);
+        quad(cx + 17, 253, cx + 27, 263, 0xFF2020FF);
+    }
+    else
+    {
+        quad(cx - 27, 253, cx - 17, 263, 0xFF3030A0);
+        quad(cx + 17, 253, cx + 27, 263, 0xFF3030A0);
+    }
+
+    /* Rear bumper */
+    quad(cx - 25, 264, cx + 25, 267, 0xFF080808);
 }
+
 
 /* Main */
 int main(void)
@@ -232,7 +259,8 @@ int main(void)
         }
 
         /* Player car */
-        playerCar(240 + lane);
+        playerCar(240 + lane,
+          (pad.Buttons & PSP_CTRL_DOWN) != 0);
 
         /* Speedometer */
         quad(10, 210, 145, 265, 0xFF101010);
