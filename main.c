@@ -58,6 +58,7 @@ void roadShape(int topLeft, int topRight,
 }
 
 /* City buildings */
+
 void building(int x, int width, int height,
               unsigned int color, int frame)
 {
@@ -66,14 +67,17 @@ void building(int x, int width, int height,
 
     quad(x, top, x + width, bottom, color);
 
-    /* Windows */
+    /* Windows: steady building lights */
     for (int wy = top + 10; wy < bottom - 8; wy += 18)
     {
         for (int wx = x + 7; wx < x + width - 6; wx += 15)
         {
-            unsigned int light =
-                ((wx + wy + frame / 20) % 3 == 0)
-                ? 0xFF80A0B0 : 0xFF303C48;
+            unsigned int light;
+
+            if ((wx + wy) % 3 == 0)
+                light = 0xFF80C0FF;
+            else
+                light = 0xFF303C48;
 
             quad(wx, wy, wx + 7, wy + 9, light);
         }
@@ -81,12 +85,22 @@ void building(int x, int width, int height,
 }
 
 /* Street lamps */
+
 void lamp(int x, int frame)
 {
+    /* Lamp post */
     quad(x, 90, x + 3, 160, 0xFF303030);
+
+    /* Lamp arm */
     quad(x - 12, 88, x + 15, 92, 0xFF303030);
-    quad(x - 9, 92, x + 11, 97, 0xFFB0B0A0);
+
+    /* Light glow */
+    quad(x - 13, 92, x + 16, 105, 0xFF404050);
+
+    /* Bright lamp */
+    quad(x - 9, 92, x + 11, 97, 0xFFE0F0FF);
 }
+
 
 /* Player car */
 void playerCar(int cx)
@@ -176,7 +190,7 @@ int main(void)
         );
 
         /* Sky */
-        quad(0, 0, 480, 145, 0xFF503020);
+        quad(0, 0, 480, 145, 0xFF10182D);
 
         /* Ground */
         quad(0, 145, 480, 272, 0xFF183020);
