@@ -2,16 +2,14 @@
 TARGET = EBOOT
 OBJS = main.o
 
-CFLAGS = -G0 -Wall -O2
-CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
-ASFLAGS = $(CFLAGS)
+PSPSDK := $(shell psp-config --pspsdk-path)
 
+CFLAGS = -G0 -Wall -O2
 BUILD_PRX = 1
 PSP_FW_VERSION = 660
-
-LIBS = -lpspdebug -lpspdisplay -lpspge -lpspctrl
 
 EXTRA_TARGETS = EBOOT.PBP
 PSP_EBOOT_TITLE = Most Wanted Street PSP
 
 include $(PSPSDK)/lib/build.mak
+
