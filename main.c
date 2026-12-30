@@ -18,15 +18,16 @@ typedef struct {
     short x, y, z;
 } Vertex;
 
+/* Rectangle */
 void quad(int x1, int y1, int x2, int y2,
           unsigned int color)
 {
-    Vertex v[4] = {
-        {color, x1, y1, 0},
-        {color, x2, y1, 0},
-        {color, x1, y2, 0},
-        {color, x2, y2, 0}
-    };
+    Vertex *v = sceGuGetMemory(sizeof(Vertex) * 4);
+
+    v[0] = (Vertex){color, x1, y1, 0};
+    v[1] = (Vertex){color, x2, y1, 0};
+    v[2] = (Vertex){color, x1, y2, 0};
+    v[3] = (Vertex){color, x2, y2, 0};
 
     sceGuDrawArray(
         GU_TRIANGLE_STRIP,
@@ -36,18 +37,88 @@ void quad(int x1, int y1, int x2, int y2,
     );
 }
 
+/* Trapezoid */
+void roadShape(int topLeft, int topRight,
+               int bottomLeft, int bottomRight,
+               unsigned int color)
+{
+    Vertex *v = sceGuGetMemory(sizeof(Vertex) * 4);
+
+    v[0] = (Vertex){color, topLeft, 115, 0};
+    v[1] = (Vertex){color, topRight, 115, 0};
+    v[2] = (Vertex){color, bottomLeft, 272, 0};
+    v[3] = (Vertex){color, bottomRight, 272, 0};
+
+    sceGuDrawArray(
+        GU_TRIANGLE_STRIP,
+        GU_COLOR_8888 | GU_VERTEX_16BIT |
+        GU_TRANSFORM_2D,
+        4, 0, v
+    );
+}
+
+/* City buildings */
+void building(int x, int width, int height,
+              unsigned int color, int frame)
+{
+    int bottom = 155;
+    int top = bottom - height;
+
+    quad(x, top, x + width, bottom, color);
+
+    /* Windows */
+    for (int wy = top + 10; wy < bottom - 8; wy += 18)
+    {
+        for (int wx = x + 7; wx < x + width - 6; wx += 15)
+        {
+            unsigned int light =
+                ((wx + wy + frame / 20) % 3 == 0)
+                ? 0xFF80A0B0 : 0xFF303C48;
+
+            quad(wx, wy, wx + 7, wy + 9, light);
+        }
+    }
+}
+
+/* Street lamps */
+void lamp(int x, int frame)
+{
+    quad(x, 90, x + 3, 160, 0xFF303030);
+    quad(x - 12, 88, x + 15, 92, 0xFF303030);
+    quad(x - 9, 92, x + 11, 97, 0xFFB0B0A0);
+}
+
+/* Player car */
+void playerCar(int cx)
+{
+    /* Wheels */
+    quad(cx - 35, 225, cx - 24, 263, 0xFF080808);
+    quad(cx + 24, 225, cx + 35, 263, 0xFF080808);
+
+    /* Body */
+    quad(cx - 29, 215, cx + 29, 267, 0xFF1010B0);
+
+    /* Roof */
+    quad(cx - 23, 199, cx + 23, 237, 0xFF2020D8);
+
+    /* Windows */
+    quad(cx - 18, 204, cx + 18, 222, 0xFF707F88);
+    quad(cx - 20, 225, cx + 20, 234, 0xFF303840);
+
+    /* Lights */
+    quad(cx - 25, 254, cx - 17, 262, 0xFF3030FF);
+    quad(cx + 17, 254, cx + 25, 262, 0xFF3030FF);
+}
+
+/* Main */
 int main(void)
 {
     sceGuInit();
 
     sceGuStart(GU_DIRECT, list);
 
-    sceGuDrawBuffer(GU_PSM_8888,
-                    (void*)0, 512);
-
-    sceGuDispBuffer(W, H,
-                    (void*)0x88000, 512);
-
+    sceGuDrawBuffer(GU_PSM_8888, (void*)0, 512);
+    sceGuDispBuffer(W, H, (void*)0x88000, 512);
     sceGuDepthBuffer((void*)0x110000, 512);
 
     sceGuOffset(2048 - W/2, 2048 - H/2);
@@ -66,6 +137,7 @@ int main(void)
     sceGuDisplay(GU_TRUE);
 
     SceCtrlData pad;
+
     int speed = 0;
     int lane = 0;
     int frame = 0;
@@ -88,79 +160,79 @@ int main(void)
 
         if (speed > 300) speed = 300;
         if (speed < 0) speed = 0;
+
         if (lane < -70) lane = -70;
         if (lane > 70) lane = 70;
+
+        if (speed > 0 && !(pad.Buttons & PSP_CTRL_UP))
+            speed--;
 
         sceGuStart(GU_DIRECT, list);
 
         sceGuClearColor(0xFF101020);
-        sceGuClear(GU_COLOR_BUFFER_BIT |
-                   GU_DEPTH_BUFFER_BIT);
+        sceGuClear(
+            GU_COLOR_BUFFER_BIT |
+            GU_DEPTH_BUFFER_BIT
+        );
 
         /* Sky */
         quad(0, 0, 480, 145, 0xFF503020);
 
-        /* City silhouette */
-        quad(0, 95, 75, 160, 0xFF202020);
-        quad(85, 75, 150, 160, 0xFF292929);
-        quad(350, 85, 410, 160, 0xFF252525);
-        quad(420, 105, 480, 160, 0xFF202020);
+        /* Ground */
+        quad(0, 145, 480, 272, 0xFF183020);
+
+        /* City */
+        building(0, 55, 65, 0xFF252525, frame);
+        building(60, 48, 85, 0xFF303030, frame);
+        building(112, 32, 55, 0xFF292929, frame);
+
+        building(340, 45, 70, 0xFF292929, frame);
+        building(390, 45, 90, 0xFF303030, frame);
+        building(440, 40, 55, 0xFF252525, frame);
+
+        /* Street lamps */
+        lamp(120, frame);
+        lamp(355, frame);
 
         /* Road */
-        quad(145, 115, 335, 115, 0xFF404040);
+        roadShape(145, 335, 0, 480, 0xFF303030);
 
+        /* Road edge */
+        quad(140, 115, 145, 272, 0xFFB0B0B0);
+        quad(335, 115, 340, 272, 0xFFB0B0B0);
+
+        /* Road markings */
+        for (int i = 0; i < 7; i++)
         {
-            Vertex road[4] = {
-                {0xFF505050, 145, 115, 0},
-                {0xFF505050, 335, 115, 0},
-                {0xFF252525, 0, 272, 0},
-                {0xFF252525, 480, 272, 0}
-            };
+            int y = (i * 45 + frame * (1 + speed / 60)) % 290;
+            int width = 2 + y / 40;
+            int lineHeight = 8 + y / 12;
 
-            sceGuDrawArray(
-                GU_TRIANGLE_STRIP,
-                GU_COLOR_8888 | GU_VERTEX_16BIT |
-                GU_TRANSFORM_2D,
-                4, 0, road
+            quad(
+                240 - width,
+                y,
+                240 + width,
+                y + lineHeight,
+                0xFFFFFFFF
             );
         }
 
-        /* Road markings */
-        for (int i = 0; i < 6; i++)
-        {
-            int y = (i * 48 + frame * 3) % 270;
-            int width = 2 + y / 40;
-
-            quad(240 - width, y,
-                 240 + width, y + 12 + y / 15,
-                 0xFFFFFFFF);
-        }
-
         /* Player car */
-        int cx = 240 + lane;
+        playerCar(240 + lane);
 
-        quad(cx - 35, 207, cx + 35, 265,
-             0xFF080808);
-
-        quad(cx - 25, 195, cx + 25, 225,
-             0xFF2020D0);
-
-        quad(cx - 20, 202, cx + 20, 216,
-             0xFF606060);
-
-        quad(cx - 29, 250, cx - 19, 265,
-             0xFF000000);
-
-        quad(cx + 19, 250, cx + 29, 265,
-             0xFF000000);
-
-        /* Speedometer background */
+        /* Speedometer */
         quad(10, 210, 145, 265, 0xFF101010);
-
         quad(20, 235, 135, 239, 0xFF606060);
 
-        quad(20, 235, 20 + speed * 115 / 300,
-             239, 0xFF20D0FF);
+        quad(
+            20, 235,
+            20 + speed * 115 / 300,
+            239,
+            0xFF20D0FF
+        );
+
+        /* HUD background */
+        quad(10, 245, 145, 260, 0xFF202020);
 
         sceGuFinish();
         sceGuSync(0, 0);
