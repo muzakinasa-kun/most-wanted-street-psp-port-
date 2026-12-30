@@ -1,16 +1,69 @@
 
 #include <pspkernel.h>
-#include <pspdebug.h>
+#include <pspgu.h>
+#include <pspdisplay.h>
 #include <pspctrl.h>
-#include <stdio.h>
-#include <string.h>
 
 PSP_MODULE_INFO("MOST WANTED PSP", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
 
+#define W 480
+#define H 272
+
+static unsigned int list[262144]
+__attribute__((aligned(16)));
+
+typedef struct {
+    unsigned int color;
+    short x, y, z;
+} Vertex;
+
+void quad(int x1, int y1, int x2, int y2,
+          unsigned int color)
+{
+    Vertex v[4] = {
+        {color, x1, y1, 0},
+        {color, x2, y1, 0},
+        {color, x1, y2, 0},
+        {color, x2, y2, 0}
+    };
+
+    sceGuDrawArray(
+        GU_TRIANGLE_STRIP,
+        GU_COLOR_8888 | GU_VERTEX_16BIT |
+        GU_TRANSFORM_2D,
+        4, 0, v
+    );
+}
+
 int main(void)
 {
-    pspDebugScreenInit();
+    sceGuInit();
+
+    sceGuStart(GU_DIRECT, list);
+
+    sceGuDrawBuffer(GU_PSM_8888,
+                    (void*)0, 512);
+
+    sceGuDispBuffer(W, H,
+                    (void*)0x88000, 512);
+
+    sceGuDepthBuffer((void*)0x110000, 512);
+
+    sceGuOffset(2048 - W/2, 2048 - H/2);
+    sceGuViewport(2048, 2048, W, H);
+
+    sceGuDepthRange(65535, 0);
+    sceGuScissor(0, 0, W, H);
+
+    sceGuEnable(GU_SCISSOR_TEST);
+    sceGuDisable(GU_DEPTH_TEST);
+
+    sceGuFinish();
+    sceGuSync(0, 0);
+
+    sceDisplayWaitVblankStart();
+    sceGuDisplay(GU_TRUE);
 
     SceCtrlData pad;
     int speed = 0;
@@ -28,68 +81,104 @@ int main(void)
             speed -= 3;
 
         if (pad.Buttons & PSP_CTRL_LEFT)
-            lane--;
+            lane -= 2;
 
         if (pad.Buttons & PSP_CTRL_RIGHT)
-            lane++;
+            lane += 2;
 
         if (speed > 300) speed = 300;
         if (speed < 0) speed = 0;
-        if (lane < -8) lane = -8;
-        if (lane > 8) lane = 8;
+        if (lane < -70) lane = -70;
+        if (lane > 70) lane = 70;
 
-        pspDebugScreenClear();
+        sceGuStart(GU_DIRECT, list);
 
-        pspDebugScreenSetTextColor(0xFFFFFFFF);
+        sceGuClearColor(0xFF101020);
+        sceGuClear(GU_COLOR_BUFFER_BIT |
+                   GU_DEPTH_BUFFER_BIT);
 
-        pspDebugScreenSetXY(12, 1);
-        pspDebugScreenPrintf("MOST WANTED STREET");
+        /* Sky */
+        quad(0, 0, 480, 145, 0xFF503020);
 
-        pspDebugScreenSetXY(17, 3);
-        pspDebugScreenPrintf("CITY RACING");
+        /* City silhouette */
+        quad(0, 95, 75, 160, 0xFF202020);
+        quad(85, 75, 150, 160, 0xFF292929);
+        quad(350, 85, 410, 160, 0xFF252525);
+        quad(420, 105, 480, 160, 0xFF202020);
 
-        for (int y = 0; y < 18; y++)
+        /* Road */
+        quad(145, 115, 335, 115, 0xFF404040);
+
         {
-            int width = 3 + y / 3;
-            int center = 32 + lane + (frame % 3 - 1) * y / 8;
-            char road[65];
+            Vertex road[4] = {
+                {0xFF505050, 145, 115, 0},
+                {0xFF505050, 335, 115, 0},
+                {0xFF252525, 0, 272, 0},
+                {0xFF252525, 480, 272, 0}
+            };
 
-            memset(road, ' ', 64);
-            road[64] = '\0';
-
-            for (int x = center - width;
-                 x <= center + width; x++)
-            {
-                if (x >= 0 && x < 64)
-                    road[x] = '#';
-            }
-
-            if (center >= 0 && center < 64)
-                road[center] = '|';
-
-            pspDebugScreenSetXY(0, 6 + y);
-            pspDebugScreenPrintf("%s", road);
+            sceGuDrawArray(
+                GU_TRIANGLE_STRIP,
+                GU_COLOR_8888 | GU_VERTEX_16BIT |
+                GU_TRANSFORM_2D,
+                4, 0, road
+            );
         }
 
-        pspDebugScreenSetXY(15, 25);
-        pspDebugScreenPrintf("   [ PLAYER CAR ]");
+        /* Road markings */
+        for (int i = 0; i < 6; i++)
+        {
+            int y = (i * 48 + frame * 3) % 270;
+            int width = 2 + y / 40;
 
-        pspDebugScreenSetXY(18, 27);
-        pspDebugScreenPrintf("SPEED: %d KM/H", speed);
+            quad(240 - width, y,
+                 240 + width, y + 12 + y / 15,
+                 0xFFFFFFFF);
+        }
 
-        pspDebugScreenSetXY(12, 29);
-        pspDebugScreenPrintf("UP: GAS  DOWN: BRAKE");
+        /* Player car */
+        int cx = 240 + lane;
 
-        pspDebugScreenSetXY(12, 30);
-        pspDebugScreenPrintf("LEFT / RIGHT: STEER");
+        quad(cx - 35, 207, cx + 35, 265,
+             0xFF080808);
 
-        pspDebugScreenSetXY(12, 32);
-        pspDebugScreenPrintf("START + SELECT: EXIT");
+        quad(cx - 25, 195, cx + 25, 225,
+             0xFF2020D0);
+
+        quad(cx - 20, 202, cx + 20, 216,
+             0xFF606060);
+
+        quad(cx - 29, 250, cx - 19, 265,
+             0xFF000000);
+
+        quad(cx + 19, 250, cx + 29, 265,
+             0xFF000000);
+
+        /* Speedometer background */
+        quad(10, 210, 145, 265, 0xFF101010);
+
+        quad(20, 235, 135, 239, 0xFF606060);
+
+        quad(20, 235, 20 + speed * 115 / 300,
+             239, 0xFF20D0FF);
+
+        sceGuFinish();
+        sceGuSync(0, 0);
+
+        sceDisplayWaitVblankStart();
+        sceGuSwapBuffers();
 
         frame++;
-        sceKernelDelayThread(50000);
+
+        if ((pad.Buttons & PSP_CTRL_START) &&
+            (pad.Buttons & PSP_CTRL_SELECT))
+            break;
+
+        sceKernelDelayThread(16667);
     }
 
+    sceGuTerm();
     sceKernelExitGame();
+
     return 0;
 }
