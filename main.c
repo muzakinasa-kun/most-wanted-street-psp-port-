@@ -275,16 +275,15 @@ else
         /* Player car */
         int cx = 240 + lane;
 
-/* Nitro flames */
+/* Blue nitro flames */
 if (nitroActive)
 {
-    quad(cx - 22, 260, cx - 12, 272, 0xFF00A0FF);
-    quad(cx + 12, 260, cx + 22, 272, 0xFF00A0FF);
+    quad(cx - 22, 260, cx - 12, 272, 0xFFFF4000);
+    quad(cx + 12, 260, cx + 22, 272, 0xFFFF4000);
 
-    quad(cx - 19, 263, cx - 14, 272, 0xFF80E0FF);
-    quad(cx + 14, 263, cx + 19, 272, 0xFF80E0FF);
+    quad(cx - 19, 263, cx - 14, 272, 0xFFFFC080);
+    quad(cx + 14, 263, cx + 19, 272, 0xFFFFC080);
 }
-
 playerCar(cx,
           (pad.Buttons & PSP_CTRL_DOWN) != 0);
 
