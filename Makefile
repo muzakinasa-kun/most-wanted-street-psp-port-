@@ -11,5 +11,6 @@ PSP_FW_VERSION = 660
 EXTRA_TARGETS = EBOOT.PBP
 PSP_EBOOT_TITLE = Most Wanted Street PSP
 
+LIBS = -lpspgu -lpspge -lpspdisplay -lpspctrl
 include $(PSPSDK)/lib/build.mak
 
