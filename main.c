@@ -180,8 +180,10 @@ int main(void)
     SceCtrlData pad;
 
     int speed = 0;
-    int lane = 0;
-    int frame = 0;
+int lane = 0;
+int frame = 0;
+int nitro = 100;
+int nitroActive = 0;
 
     while (1)
     {
@@ -198,7 +200,19 @@ int main(void)
 
         if (pad.Buttons & PSP_CTRL_RIGHT)
             lane += 2;
+nitroActive = 0;
 
+if ((pad.Buttons & PSP_CTRL_CIRCLE) && nitro > 0)
+{
+    nitroActive = 1;
+    nitro -= 2;
+    speed += 5;
+}
+else
+{
+    if (nitro < 100)
+        nitro++;
+}
         if (speed > 300) speed = 300;
         if (speed < 0) speed = 0;
 
@@ -259,7 +273,19 @@ int main(void)
         }
 
         /* Player car */
-        playerCar(240 + lane,
+        int cx = 240 + lane;
+
+/* Nitro flames */
+if (nitroActive)
+{
+    quad(cx - 22, 260, cx - 12, 272, 0xFF00A0FF);
+    quad(cx + 12, 260, cx + 22, 272, 0xFF00A0FF);
+
+    quad(cx - 19, 263, cx - 14, 272, 0xFF80E0FF);
+    quad(cx + 14, 263, cx + 19, 272, 0xFF80E0FF);
+}
+
+playerCar(cx,
           (pad.Buttons & PSP_CTRL_DOWN) != 0);
 
         /* Speedometer */
@@ -272,7 +298,13 @@ int main(void)
             239,
             0xFF20D0FF
         );
+/* Nitro meter */
+quad(330, 235, 470, 250, 0xFF101010);
 
+quad(335, 239,
+     335 + nitro * 130 / 100,
+     246,
+     0xFFFF8000);
         /* HUD background */
         quad(10, 245, 145, 260, 0xFF202020);
 
