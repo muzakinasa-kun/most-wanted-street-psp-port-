@@ -215,7 +215,10 @@ else
 }
         if (speed > 300) speed = 300;
         if (speed < 0) speed = 0;
+        int rpm = 800 + speed * 22;
 
+if (rpm > 7400)
+    rpm = 7400;
         if (lane < -70) lane = -70;
         if (lane > 70) lane = 70;
 
@@ -287,16 +290,49 @@ if (nitroActive)
 playerCar(cx,
           (pad.Buttons & PSP_CTRL_DOWN) != 0);
 
-        /* Speedometer */
-        quad(10, 210, 145, 265, 0xFF101010);
-        quad(20, 235, 135, 239, 0xFF606060);
+        /* Digital Speedometer */
+quad(10, 210, 145, 265, 0xFF101010);
 
-        quad(
-            20, 235,
-            20 + speed * 115 / 300,
-            239,
-            0xFF20D0FF
-        );
+drawDigit(25, 218, speed / 100, 1, 0xFF20D0FF);
+drawDigit(43, 218, (speed / 10) % 10, 1, 0xFF20D0FF);
+drawDigit(61, 218, speed % 10, 1, 0xFF20D0FF);
+
+/* Digital RPM */
+quad(330, 210, 470, 230, 0xFF101010);
+
+drawDigit(345, 214, rpm / 1000, 1, 0xFFFF8000);
+drawDigit(363, 214, (rpm / 100) % 10, 1, 0xFFFF8000);
+drawDigit(381, 214, (rpm / 10) % 10, 1, 0xFFFF8000);
+drawDigit(399, 214, rpm % 10, 1, 0xFFFF8000);
+
+/* Digital 7-segment numbers */
+void drawDigit(int x, int y, int number,
+               int scale, unsigned int color)
+{
+    const unsigned char masks[10] = {
+        0x3F, 0x06, 0x5B, 0x4F, 0x66,
+        0x6D, 0x7D, 0x07, 0x7F, 0x6F
+    };
+
+    if (number < 0 || number > 9)
+        return;
+
+    int w = 12 * scale;
+    int h = 20 * scale;
+    int t = 3 * scale;
+    int mid = h / 2;
+
+    unsigned char m = masks[number];
+
+    if (m & 0x01) quad(x, y, x+w, y+t, color);
+    if (m & 0x02) quad(x+w-t, y, x+w, y+mid, color);
+    if (m & 0x04) quad(x+w-t, y+mid, x+w, y+h, color);
+    if (m & 0x08) quad(x, y+h-t, x+w, y+h, color);
+    if (m & 0x10) quad(x, y+mid, x+t, y+h, color);
+    if (m & 0x20) quad(x, y, x+t, y+mid, color);
+    if (m & 0x40) quad(x, y+mid-t/2, x+w, y+mid+t/2, color);
+}
+
 /* Nitro meter */
 quad(330, 235, 470, 250, 0xFF101010);
 
@@ -304,26 +340,34 @@ quad(335, 239,
      335 + nitro * 130 / 100,
      246,
      0xFFFF8000);
-        /* HUD background */
-        quad(10, 245, 145, 260, 0xFF202020);
 
-        sceGuFinish();
-        sceGuSync(0, 0);
+/* HUD background */
+quad(10, 245, 145, 260, 0xFF202020);
 
-        sceDisplayWaitVblankStart();
-        sceGuSwapBuffers();
+/* RPM Bar */
+quad(330, 255, 470, 265, 0xFF101010);
 
-        frame++;
+quad(335, 258,
+     335 + rpm * 130 / 8000,
+     262,
+     0xFFFF8000);
 
-        if ((pad.Buttons & PSP_CTRL_START) &&
-            (pad.Buttons & PSP_CTRL_SELECT))
-            break;
+sceGuFinish();
+sceGuSync(0, 0);
 
-        sceKernelDelayThread(16667);
-    }
+sceDisplayWaitVblankStart();
+sceGuSwapBuffers();
 
-    sceGuTerm();
-    sceKernelExitGame();
+frame++;
 
-    return 0;
+if ((pad.Buttons & PSP_CTRL_START) &&
+    (pad.Buttons & PSP_CTRL_SELECT))
+    break;
+
+sceKernelDelayThread(16667);
 }
+
+sceGuTerm();
+sceKernelExitGame();
+
+return 0;
