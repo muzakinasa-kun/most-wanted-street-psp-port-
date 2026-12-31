@@ -14,7 +14,9 @@ PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
 
 #define SAVE_PATH "ms0:/PSP/SAVEDATA/MWSTREET.DAT"
 #define SAVE_MAGIC 0x4D575350
-#define SAVE_VERSION 1
+#define SAVE_VERSION 2
+
+#define MAX_UPGRADE 5
 
 static unsigned int list[262144]
 __attribute__((aligned(16)));
@@ -24,7 +26,7 @@ typedef struct {
     short x, y, z;
 } Vertex;
 
-/* Save data */
+/* Save data Stage 12 */
 typedef struct {
     unsigned int magic;
     int version;
@@ -32,11 +34,17 @@ typedef struct {
     int damage;
     int blacklistRank;
     int defeatedRivals;
+    int engineLevel;
+    int turboLevel;
+    int handlingLevel;
+    int nitroLevel;
 } SaveData;
 
-/* Save career progress */
+/* Save career and upgrades */
 void saveGame(int money, int damage,
-              int blacklistRank, int defeatedRivals)
+              int blacklistRank, int defeatedRivals,
+              int engineLevel, int turboLevel,
+              int handlingLevel, int nitroLevel)
 {
     SaveData data;
 
@@ -46,6 +54,10 @@ void saveGame(int money, int damage,
     data.damage = damage;
     data.blacklistRank = blacklistRank;
     data.defeatedRivals = defeatedRivals;
+    data.engineLevel = engineLevel;
+    data.turboLevel = turboLevel;
+    data.handlingLevel = handlingLevel;
+    data.nitroLevel = nitroLevel;
 
     sceIoMkdir("ms0:/PSP", 0777);
     sceIoMkdir("ms0:/PSP/SAVEDATA", 0777);
@@ -63,11 +75,13 @@ void saveGame(int money, int damage,
     }
 }
 
-/* Load career progress */
+/* Load old Stage 11 and new Stage 12 save */
 void loadGame(int *money, int *damage,
-              int *blacklistRank, int *defeatedRivals)
+              int *blacklistRank, int *defeatedRivals,
+              int *engineLevel, int *turboLevel,
+              int *handlingLevel, int *nitroLevel)
 {
-    SaveData data;
+    SaveData data = {0};
 
     SceUID file = sceIoOpen(
         SAVE_PATH,
@@ -80,9 +94,10 @@ void loadGame(int *money, int *damage,
         int size = sceIoRead(file, &data, sizeof(SaveData));
         sceIoClose(file);
 
-        if (size == sizeof(SaveData) &&
+        /* Stage 11 save size is 24 bytes */
+        if (size >= 24 &&
             data.magic == SAVE_MAGIC &&
-            data.version == SAVE_VERSION &&
+            (data.version == 1 || data.version == 2) &&
             data.money >= 0 &&
             data.damage >= 0 &&
             data.damage <= 3 &&
@@ -94,8 +109,26 @@ void loadGame(int *money, int *damage,
             *damage = data.damage;
             *blacklistRank = data.blacklistRank;
             *defeatedRivals = data.defeatedRivals;
+
+            if (data.version >= 2 && size >= sizeof(SaveData))
+            {
+                *engineLevel = data.engineLevel;
+                *turboLevel = data.turboLevel;
+                *handlingLevel = data.handlingLevel;
+                *nitroLevel = data.nitroLevel;
+            }
         }
     }
+
+    if (*engineLevel < 0) *engineLevel = 0;
+    if (*turboLevel < 0) *turboLevel = 0;
+    if (*handlingLevel < 0) *handlingLevel = 0;
+    if (*nitroLevel < 0) *nitroLevel = 0;
+
+    if (*engineLevel > MAX_UPGRADE) *engineLevel = MAX_UPGRADE;
+    if (*turboLevel > MAX_UPGRADE) *turboLevel = MAX_UPGRADE;
+    if (*handlingLevel > MAX_UPGRADE) *handlingLevel = MAX_UPGRADE;
+    if (*nitroLevel > MAX_UPGRADE) *nitroLevel = MAX_UPGRADE;
 }
 
 /* Rectangle */
@@ -560,6 +593,103 @@ void drawGarage(int money, int damage, int repairCost,
     sceGuSwapBuffers();
 }
 
+/* Upgrade shop */
+void drawUpgradeShop(int money,
+                     int engineLevel,
+                     int turboLevel,
+                     int handlingLevel,
+                     int nitroLevel,
+                     int selected,
+                     int frame)
+{
+    int levels[4];
+    int costs[4];
+
+    levels[0] = engineLevel;
+    levels[1] = turboLevel;
+    levels[2] = handlingLevel;
+    levels[3] = nitroLevel;
+
+    costs[0] = 1500 + engineLevel * 1500;
+    costs[1] = 1200 + turboLevel * 1300;
+    costs[2] = 1000 + handlingLevel * 1200;
+    costs[3] = 1000 + nitroLevel * 1200;
+
+    sceGuStart(GU_DIRECT, list);
+
+    sceGuClearColor(0xFF101020);
+    sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+
+    quad(0, 0, 480, 272, 0xFF101820);
+    quad(15, 12, 465, 260, 0xFF202C3A);
+
+    quad(25, 20, 455, 52, 0xFF080808);
+    quad(35, 29, 445, 35, 0xFFFFA020);
+    quad(35, 41, 445, 46, 0xFF604020);
+
+    /* Money */
+    quad(30, 60, 450, 91, 0xFF080808);
+    drawNumber(45, 65, money, 0xFF20FF80);
+
+    /* Upgrade rows */
+    for (int i = 0; i < 4; i++)
+    {
+        int y = 101 + i * 36;
+
+        if (selected == i)
+        {
+            quad(28, y, 452, y + 31, 0xFF205080);
+
+            if ((frame / 12) % 2 == 0)
+                quad(28, y, 34, y + 31, 0xFFFFC040);
+            else
+                quad(28, y, 34, y + 31, 0xFF806020);
+        }
+        else
+        {
+            quad(28, y, 452, y + 31, 0xFF101820);
+        }
+
+        /* Upgrade level indicators */
+        for (int j = 0; j < MAX_UPGRADE; j++)
+        {
+            unsigned int c = 0xFF303030;
+
+            if (j < levels[i])
+                c = 0xFF20D0FF;
+
+            quad(190 + j * 17, y + 10,
+                 202 + j * 17, y + 20, c);
+        }
+
+        if (levels[i] >= MAX_UPGRADE)
+        {
+            quad(300, y + 7, 440, y + 24, 0xFF105030);
+        }
+        else if (money >= costs[i])
+        {
+            quad(300, y + 7, 440, y + 24, 0xFF205020);
+        }
+        else
+        {
+            quad(300, y + 7, 440, y + 24, 0xFF502020);
+        }
+
+        drawNumber(310, y + 9, costs[i],
+                   levels[i] >= MAX_UPGRADE ?
+                   0xFF20FF80 : 0xFFFFC040);
+    }
+
+    /* Selected item indicator */
+    quad(35, 245, 445, 250, 0xFF405060);
+
+    sceGuFinish();
+    sceGuSync(0, 0);
+
+    sceDisplayWaitVblankStart();
+    sceGuSwapBuffers();
+}
+
 /* Race result */
 void drawRaceResult(int won, int money, int reward,
                     int blacklistRank, int frame,
@@ -686,7 +816,15 @@ int main(void)
     /* Garage */
     int money = 5000;
     int inGarage = 0;
+    int garageMode = 0;
     int repairCost = 0;
+    int selectedUpgrade = 0;
+
+    /* Upgrade levels */
+    int engineLevel = 0;
+    int turboLevel = 0;
+    int handlingLevel = 0;
+    int nitroLevel = 0;
 
     /* Race */
     int raceState = 0;
@@ -699,13 +837,21 @@ int main(void)
     int blacklistRank = 1;
     int defeatedRivals = 0;
 
-    /* Load saved career */
+    /* Load career and upgrades */
     loadGame(
         &money,
         &damage,
         &blacklistRank,
-        &defeatedRivals
+        &defeatedRivals,
+        &engineLevel,
+        &turboLevel,
+        &handlingLevel,
+        &nitroLevel
     );
+
+    /* Nitro capacity from upgrade */
+    int nitroMax = 100 + nitroLevel * 25;
+    nitro = nitroMax;
 
     /* Rival */
     int rivalDistance = 0;
@@ -766,46 +912,136 @@ int main(void)
             (pressed & PSP_CTRL_TRIANGLE))
         {
             inGarage = 1;
+            garageMode = 0;
         }
 
-        /* Garage */
+        /* Garage and upgrade shop */
         if (inGarage)
         {
             repairCost = damage * 500;
 
-            if (pressed & PSP_CTRL_CROSS)
+            /* Switch garage and upgrade shop */
+            if (pressed & PSP_CTRL_SQUARE)
+            {
+                garageMode = !garageMode;
+            }
+
+            /* Repair car */
+            if (garageMode == 0 &&
+                (pressed & PSP_CTRL_CROSS))
             {
                 if (damage > 0 && money >= repairCost)
                 {
                     money -= repairCost;
                     damage = 0;
 
-                    /* Save after repair */
                     saveGame(
-                        money,
-                        damage,
-                        blacklistRank,
-                        defeatedRivals
+                        money, damage,
+                        blacklistRank, defeatedRivals,
+                        engineLevel, turboLevel,
+                        handlingLevel, nitroLevel
                     );
                 }
             }
 
+            /* Upgrade shop controls */
+            if (garageMode == 1)
+            {
+                if (pressed & PSP_CTRL_UP)
+                {
+                    selectedUpgrade--;
+
+                    if (selectedUpgrade < 0)
+                        selectedUpgrade = 3;
+                }
+
+                if (pressed & PSP_CTRL_DOWN)
+                {
+                    selectedUpgrade++;
+
+                    if (selectedUpgrade > 3)
+                        selectedUpgrade = 0;
+                }
+
+                if (pressed & PSP_CTRL_CROSS)
+                {
+                    int cost = 0;
+                    int *level = 0;
+
+                    if (selectedUpgrade == 0)
+                    {
+                        level = &engineLevel;
+                        cost = 1500 + engineLevel * 1500;
+                    }
+                    else if (selectedUpgrade == 1)
+                    {
+                        level = &turboLevel;
+                        cost = 1200 + turboLevel * 1300;
+                    }
+                    else if (selectedUpgrade == 2)
+                    {
+                        level = &handlingLevel;
+                        cost = 1000 + handlingLevel * 1200;
+                    }
+                    else
+                    {
+                        level = &nitroLevel;
+                        cost = 1000 + nitroLevel * 1200;
+                    }
+
+                    if (*level < MAX_UPGRADE &&
+                        money >= cost)
+                    {
+                        money -= cost;
+                        (*level)++;
+
+                        nitroMax = 100 + nitroLevel * 25;
+
+                        if (nitro > nitroMax)
+                            nitro = nitroMax;
+
+                        saveGame(
+                            money, damage,
+                            blacklistRank, defeatedRivals,
+                            engineLevel, turboLevel,
+                            handlingLevel, nitroLevel
+                        );
+                    }
+                }
+
+                drawUpgradeShop(
+                    money,
+                    engineLevel,
+                    turboLevel,
+                    handlingLevel,
+                    nitroLevel,
+                    selectedUpgrade,
+                    frame
+                );
+            }
+            else
+            {
+                drawGarage(money, damage, repairCost, frame);
+            }
+
+            /* Exit garage */
             if (pressed & PSP_CTRL_CIRCLE)
+            {
                 inGarage = 0;
+                garageMode = 0;
+            }
 
             if ((pad.Buttons & PSP_CTRL_START) &&
                 (pad.Buttons & PSP_CTRL_SELECT))
             {
                 saveGame(
-                    money,
-                    damage,
-                    blacklistRank,
-                    defeatedRivals
+                    money, damage,
+                    blacklistRank, defeatedRivals,
+                    engineLevel, turboLevel,
+                    handlingLevel, nitroLevel
                 );
                 break;
             }
-
-            drawGarage(money, damage, repairCost, frame);
 
             frame++;
             sceKernelDelayThread(16667);
@@ -830,10 +1066,10 @@ int main(void)
                 (pad.Buttons & PSP_CTRL_SELECT))
             {
                 saveGame(
-                    money,
-                    damage,
-                    blacklistRank,
-                    defeatedRivals
+                    money, damage,
+                    blacklistRank, defeatedRivals,
+                    engineLevel, turboLevel,
+                    handlingLevel, nitroLevel
                 );
                 break;
             }
@@ -844,16 +1080,16 @@ int main(void)
 
         /* Driving */
         if (pad.Buttons & PSP_CTRL_UP)
-            speed += 2;
+            speed += 2 + engineLevel;
 
         if (pad.Buttons & PSP_CTRL_DOWN)
             speed -= 3;
 
         if (pad.Buttons & PSP_CTRL_LEFT)
-            lane -= 2;
+            lane -= 2 + handlingLevel;
 
         if (pad.Buttons & PSP_CTRL_RIGHT)
-            lane += 2;
+            lane += 2 + handlingLevel;
 
         /* Nitro */
         nitroActive = 0;
@@ -862,19 +1098,28 @@ int main(void)
         {
             nitroActive = 1;
             nitro -= 2;
-            speed += 5;
+
+            speed += 5 + turboLevel * 2;
         }
         else
         {
-            if (nitro < 100)
+            if (nitro < nitroMax)
                 nitro++;
         }
 
-        if (speed > 300) speed = 300;
-        if (speed < 0) speed = 0;
+        int maxSpeed = 300 + engineLevel * 15;
 
-        if (lane < -70) lane = -70;
-        if (lane > 70) lane = 70;
+        if (speed > maxSpeed)
+            speed = maxSpeed;
+
+        if (speed < 0)
+            speed = 0;
+
+        if (lane < -70)
+            lane = -70;
+
+        if (lane > 70)
+            lane = 70;
 
         if (speed > 0 && !(pad.Buttons & PSP_CTRL_UP))
             speed--;
@@ -989,12 +1234,11 @@ int main(void)
                     if (blacklistRank > MAX_BLACKLIST)
                         blacklistRank = MAX_BLACKLIST + 1;
 
-                    /* Save after winning */
                     saveGame(
-                        money,
-                        damage,
-                        blacklistRank,
-                        defeatedRivals
+                        money, damage,
+                        blacklistRank, defeatedRivals,
+                        engineLevel, turboLevel,
+                        handlingLevel, nitroLevel
                     );
                 }
             }
@@ -1057,10 +1301,10 @@ int main(void)
             collisionCooldown = 180;
 
             saveGame(
-                money,
-                damage,
-                blacklistRank,
-                defeatedRivals
+                money, damage,
+                blacklistRank, defeatedRivals,
+                engineLevel, turboLevel,
+                handlingLevel, nitroLevel
             );
         }
 
@@ -1112,10 +1356,10 @@ int main(void)
                 rivalCollisionCooldown = 150;
 
                 saveGame(
-                    money,
-                    damage,
-                    blacklistRank,
-                    defeatedRivals
+                    money, damage,
+                    blacklistRank, defeatedRivals,
+                    engineLevel, turboLevel,
+                    handlingLevel, nitroLevel
                 );
             }
         }
@@ -1382,7 +1626,7 @@ int main(void)
 
         quad(
             335, 239,
-            335 + nitro * 130 / 100,
+            335 + nitro * 130 / nitroMax,
             246,
             0xFFFF8000
         );
@@ -1410,10 +1654,10 @@ int main(void)
             (pad.Buttons & PSP_CTRL_SELECT))
         {
             saveGame(
-                money,
-                damage,
-                blacklistRank,
-                defeatedRivals
+                money, damage,
+                blacklistRank, defeatedRivals,
+                engineLevel, turboLevel,
+                handlingLevel, nitroLevel
             );
             break;
         }
@@ -1423,10 +1667,10 @@ int main(void)
 
     /* Final save before exit */
     saveGame(
-        money,
-        damage,
-        blacklistRank,
-        defeatedRivals
+        money, damage,
+        blacklistRank, defeatedRivals,
+        engineLevel, turboLevel,
+        handlingLevel, nitroLevel
     );
 
     sceGuTerm();
