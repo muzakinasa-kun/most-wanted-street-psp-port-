@@ -306,37 +306,56 @@ void rivalQuad(int cx, int y,
     );
 }
 
-/* Stage 7.1 rival car */
+/* Stage 8 rival car */
 void rivalCar(int cx, int y, int frame, int scale)
 {
-    /* Wheels */
     rivalQuad(cx, y, -23, 17, -16, 32, scale, 0xFF050505);
     rivalQuad(cx, y, 16, 17, 23, 32, scale, 0xFF050505);
 
-    /* Body */
     rivalQuad(cx, y, -20, 13, 20, 31, scale, 0xFFB02020);
 
-    /* Front hood */
     rivalQuad(cx, y, -17, 18, 17, 30, scale, 0xFFE03030);
 
-    /* Windows */
     rivalQuad(cx, y, -14, 5, 14, 20, scale, 0xFF607080);
     rivalQuad(cx, y, -10, 7, 10, 17, scale, 0xFF203040);
 
-    /* Roof */
     rivalQuad(cx, y, -13, 3, 13, 8, scale, 0xFFB02020);
 
-    /* Details */
     rivalQuad(cx, y, -18, 28, -10, 31, scale, 0xFFFFD040);
     rivalQuad(cx, y, 10, 28, 18, 31, scale, 0xFFFFD040);
 
     rivalQuad(cx, y, -18, 14, 18, 17, scale, 0xFF701010);
 
-    /* Rear lights */
     if ((frame / 12) % 2 == 0)
     {
         rivalQuad(cx, y, -17, 27, -11, 31, scale, 0xFFFF3030);
         rivalQuad(cx, y, 11, 27, 17, 31, scale, 0xFFFF3030);
+    }
+}
+
+/* Collision impact effect */
+void drawImpact(int cx, int frame)
+{
+    if ((frame / 2) % 2 == 0)
+    {
+        quad(cx - 48, 190, cx - 28, 195, 0xFFFFD020);
+        quad(cx + 28, 190, cx + 48, 195, 0xFFFFD020);
+
+        quad(cx - 38, 202, cx - 25, 207, 0xFFFF8020);
+        quad(cx + 25, 202, cx + 38, 207, 0xFFFF8020);
+
+        quad(cx - 12, 185, cx + 12, 190, 0xFFFFFF40);
+        quad(cx - 8, 210, cx + 8, 215, 0xFFFF8020);
+    }
+    else
+    {
+        quad(cx - 43, 195, cx - 28, 200, 0xFFFF8020);
+        quad(cx + 28, 195, cx + 43, 200, 0xFFFF8020);
+
+        quad(cx - 30, 184, cx - 18, 189, 0xFFFFFF40);
+        quad(cx + 18, 184, cx + 30, 189, 0xFFFFFF40);
+
+        quad(cx - 10, 215, cx + 10, 220, 0xFFFFD020);
     }
 }
 
@@ -502,11 +521,15 @@ int main(void)
     int raceRemainder = 0;
     int raceReward = 2000;
 
-    /* Stage 7.1 rival system */
+    /* Rival system */
     int rivalDistance = 0;
     int rivalRemainder = 0;
     int rivalSpeed = 140;
     int rivalLane = 0;
+
+    /* Stage 8 collision system */
+    int rivalCollisionCooldown = 0;
+    int impactTimer = 0;
 
     /* Button detection */
     unsigned int oldButtons = 0;
@@ -532,6 +555,9 @@ int main(void)
             rivalRemainder = 0;
             rivalSpeed = 140;
             rivalLane = 0;
+
+            rivalCollisionCooldown = 0;
+            impactTimer = 0;
         }
 
         /* Enter garage */
@@ -664,7 +690,7 @@ int main(void)
                 rivalRemainder %= 600;
             }
 
-            /* More visible lane changes */
+            /* Rival lane changes */
             int lanePattern = (frame / 75) % 4;
 
             if (lanePattern == 0)
@@ -701,9 +727,17 @@ int main(void)
             }
         }
 
-        /* Collision cooldown */
+        /* Police collision cooldown */
         if (collisionCooldown > 0)
             collisionCooldown--;
+
+        /* Rival collision cooldown */
+        if (rivalCollisionCooldown > 0)
+            rivalCollisionCooldown--;
+
+        /* Impact effect timer */
+        if (impactTimer > 0)
+            impactTimer--;
 
         /* Police chase intensity */
         if (speed >= 80)
@@ -750,13 +784,9 @@ int main(void)
         /* Player position */
         int cx = 240 + lane;
 
-        /* Stage 7.1 rival projection */
+        /* Rival projection */
         int rivalGap = rivalDistance - raceDistance;
 
-        /*
-           Rival ahead = appears farther away.
-           Player ahead = rival appears closer.
-        */
         int rivalY = 155 - rivalGap * 5;
 
         if (rivalY < 120)
@@ -773,7 +803,42 @@ int main(void)
         if (rivalY >= 165)
             rivalScale = 2;
 
-        /* Player position */
+        /* Stage 8: rival collision detection */
+        if (raceState == 1 &&
+            rivalY >= 165 &&
+            rivalCollisionCooldown == 0)
+        {
+            int horizontalDistance = rivalX - cx;
+
+            if (horizontalDistance < 0)
+                horizontalDistance = -horizontalDistance;
+
+            /*
+               Collision happens when:
+               - Rival is visually close.
+               - Rival is horizontally near player.
+            */
+            if (horizontalDistance < 48)
+            {
+                /* Reduce player speed */
+                speed -= 65;
+
+                if (speed < 0)
+                    speed = 0;
+
+                /* Increase car damage */
+                if (damage < 3)
+                    damage++;
+
+                /* Start impact effect */
+                impactTimer = 18;
+
+                /* Cooldown prevents instant repeat */
+                rivalCollisionCooldown = 150;
+            }
+        }
+
+        /* Player position in race */
         int playerPosition = 2;
 
         if (raceDistance >= rivalDistance)
@@ -872,6 +937,12 @@ int main(void)
             (pad.Buttons & PSP_CTRL_DOWN) != 0,
             damage
         );
+
+        /* Collision impact effect */
+        if (impactTimer > 0)
+        {
+            drawImpact(cx, frame);
+        }
 
         /* Police chase meter */
         quad(10, 12, 155, 30, 0xFF080808);
