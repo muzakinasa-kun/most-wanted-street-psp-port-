@@ -1,3 +1,4 @@
+
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspdisplay.h>
@@ -17,6 +18,7 @@ typedef struct {
     short x, y, z;
 } Vertex;
 
+/* Rectangle drawing */
 void quad(int x1, int y1, int x2, int y2,
           unsigned int color)
 {
@@ -63,6 +65,7 @@ void drawDigit(int x, int y, int number,
     if (m & 0x40) quad(x, y+mid-t/2, x+w, y+mid+t/2, color);
 }
 
+/* Road */
 void roadShape(int topLeft, int topRight,
                int bottomLeft, int bottomRight,
                unsigned int color)
@@ -82,6 +85,7 @@ void roadShape(int topLeft, int topRight,
     );
 }
 
+/* City buildings */
 void building(int x, int width, int height,
               unsigned int color, int frame)
 {
@@ -106,6 +110,7 @@ void building(int x, int width, int height,
     }
 }
 
+/* Street lamps */
 void lamp(int x, int frame)
 {
     quad(x, 90, x + 3, 160, 0xFF303030);
@@ -157,38 +162,39 @@ void policeCar(int cx, int y, int frame)
     quad(cx - 28, y + 23, cx - 20, y + 39, 0xFF050505);
     quad(cx + 20, y + 23, cx + 28, y + 39, 0xFF050505);
 
-    /* Black car body */
+    /* Body */
     quad(cx - 25, y + 13, cx + 25, y + 37, 0xFF101010);
 
     /* White doors */
     quad(cx - 23, y + 22, cx - 8, y + 34, 0xFFF0F0F0);
     quad(cx + 8, y + 22, cx + 23, y + 34, 0xFFF0F0F0);
 
-    /* Front windshield */
+    /* Windows */
     quad(cx - 17, y + 5, cx + 17, y + 23, 0xFF708090);
 
     /* Hood */
     quad(cx - 22, y + 25, cx + 22, y + 36, 0xFF202020);
 
-    /* Front grille */
+    /* Grille */
     quad(cx - 10, y + 31, cx + 10, y + 35, 0xFF606060);
 
     /* Headlights */
     quad(cx - 22, y + 29, cx - 16, y + 34, 0xFFFFFFA0);
     quad(cx + 16, y + 29, cx + 22, y + 34, 0xFFFFFFA0);
 
-    /* Police siren */
-    quad(cx - 13, y + 2, cx + 13, y + 7, 0xFF202020);
+    /* Siren base */
+    quad(cx - 15, y + 1, cx + 15, y + 8, 0xFF202020);
 
+    /* Flashing siren */
     if ((frame / 8) % 2 == 0)
     {
-        quad(cx - 12, y, cx - 2, y + 6, 0xFFFF1010);
-        quad(cx + 2, y, cx + 12, y + 6, 0xFF2020FF);
+        quad(cx - 13, y, cx - 2, y + 7, 0xFFFF1010);
+        quad(cx + 2, y, cx + 13, y + 7, 0xFF2020FF);
     }
     else
     {
-        quad(cx - 12, y, cx - 2, y + 6, 0xFF2020FF);
-        quad(cx + 2, y, cx + 12, y + 6, 0xFFFF1010);
+        quad(cx - 13, y, cx - 2, y + 7, 0xFF2020FF);
+        quad(cx + 2, y, cx + 13, y + 7, 0xFFFF1010);
     }
 }
 
@@ -227,8 +233,8 @@ int main(void)
     int nitroActive = 0;
     int rpm = 800;
 
-    /* Police chase intensity */
-    int policeChase = 0;
+    /* Police chase */
+    int policeChase = 20;
 
     while (1)
     {
@@ -277,7 +283,7 @@ int main(void)
         if (rpm > 7400)
             rpm = 7400;
 
-        /* Police chase system */
+        /* Police chase intensity */
         if (speed >= 80)
         {
             if (policeChase < 100)
@@ -285,7 +291,7 @@ int main(void)
         }
         else
         {
-            if (policeChase > 0)
+            if (policeChase > 20)
                 policeChase--;
         }
 
@@ -339,14 +345,11 @@ int main(void)
             );
         }
 
-        /* Police car appears when chase starts */
-        if (policeChase > 0)
-        {
-            int policeY = 125 + policeChase / 4;
-            int policeX = 240 - lane / 2;
+        /* Police car ALWAYS visible */
+        int policeY = 125 + policeChase / 8;
+        int policeX = 240 - lane / 2;
 
-            policeCar(policeX, policeY, frame);
-        }
+        policeCar(policeX, policeY, frame);
 
         /* Player car */
         int cx = 240 + lane;
@@ -366,24 +369,28 @@ int main(void)
             (pad.Buttons & PSP_CTRL_DOWN) != 0
         );
 
-        /* Police chase meter */
-        quad(10, 12, 150, 27, 0xFF101010);
+        /* Police chase meter background */
+        quad(10, 12, 155, 30, 0xFF080808);
 
+        /* Meter border */
+        quad(13, 15, 152, 27, 0xFF707070);
+
+        /* Meter fill */
         quad(
-            15, 17,
-            15 + policeChase * 130 / 100,
-            23,
+            16, 18,
+            16 + policeChase * 130 / 100,
+            24,
             0xFFFF2020
         );
 
-        /* Digital Speedometer */
+        /* Speedometer */
         quad(10, 210, 145, 265, 0xFF101010);
 
         drawDigit(25, 218, speed / 100, 1, 0xFF20D0FF);
         drawDigit(43, 218, (speed / 10) % 10, 1, 0xFF20D0FF);
         drawDigit(61, 218, speed % 10, 1, 0xFF20D0FF);
 
-        /* Digital RPM */
+        /* RPM */
         quad(330, 210, 470, 230, 0xFF101010);
 
         drawDigit(345, 214, rpm / 1000, 1, 0xFFFF8000);
