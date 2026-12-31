@@ -1,3 +1,4 @@
+
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspdisplay.h>
@@ -205,31 +206,25 @@ void playerCar(int cx, int braking, int damage)
         windowColor = 0xFF303030;
     }
 
-    /* Wheels */
     quad(cx - 37, 222, cx - 25, 263, 0xFF050505);
     quad(cx + 25, 222, cx + 37, 263, 0xFF050505);
 
-    /* Main body */
     quad(cx - 30, 218, cx + 30, 267, bodyColor);
 
     quad(cx - 33, 235, cx - 29, 258, 0xFF3030D0);
     quad(cx + 29, 235, cx + 33, 258, 0xFF3030D0);
 
-    /* Hood */
     quad(cx - 24, 198, cx + 24, 239, hoodColor);
 
-    /* Windows */
     quad(cx - 18, 203, cx + 18, 220, windowColor);
     quad(cx - 20, 224, cx + 20, 237, 0xFF80909A);
 
-    /* Side details */
     quad(cx - 34, 220, cx - 26, 228, 0xFF101080);
     quad(cx + 26, 220, cx + 34, 228, 0xFF101080);
 
     quad(cx - 32, 215, cx + 32, 220, 0xFF080808);
     quad(cx - 27, 211, cx + 27, 215, 0xFF202020);
 
-    /* Damage marks */
     if (damage >= 1)
     {
         quad(cx - 20, 201, cx - 8, 204, 0xFF202020);
@@ -250,7 +245,6 @@ void playerCar(int cx, int braking, int damage)
         quad(cx - 25, 250, cx - 12, 254, 0xFF101010);
     }
 
-    /* Brake lights */
     if (braking)
     {
         quad(cx - 27, 253, cx - 17, 263, 0xFF2020FF);
@@ -298,6 +292,40 @@ void policeCar(int cx, int y, int frame)
     }
 }
 
+/* Rival car */
+void rivalCar(int cx, int y, int frame)
+{
+    /* Wheels */
+    quad(cx - 23, y + 17, cx - 16, y + 32, 0xFF050505);
+    quad(cx + 16, y + 17, cx + 23, y + 32, 0xFF050505);
+
+    /* Body */
+    quad(cx - 20, y + 13, cx + 20, y + 31, 0xFFB02020);
+
+    /* Front hood */
+    quad(cx - 17, y + 18, cx + 17, y + 30, 0xFFE03030);
+
+    /* Windows */
+    quad(cx - 14, y + 5, cx + 14, y + 20, 0xFF607080);
+    quad(cx - 10, y + 7, cx + 10, y + 17, 0xFF203040);
+
+    /* Roof */
+    quad(cx - 13, y + 3, cx + 13, y + 8, 0xFFB02020);
+
+    /* Details */
+    quad(cx - 18, y + 28, cx - 10, y + 31, 0xFFFFD040);
+    quad(cx + 10, y + 28, cx + 18, y + 31, 0xFFFFD040);
+
+    quad(cx - 18, y + 14, cx + 18, y + 17, 0xFF701010);
+
+    /* Rival rear lights */
+    if ((frame / 12) % 2 == 0)
+    {
+        quad(cx - 17, y + 27, cx - 11, y + 31, 0xFFFF3030);
+        quad(cx + 11, y + 27, cx + 17, y + 31, 0xFFFF3030);
+    }
+}
+
 /* Garage screen */
 void drawGarage(int money, int damage, int repairCost,
                 int frame)
@@ -313,22 +341,18 @@ void drawGarage(int money, int damage, int repairCost,
     quad(0, 0, 480, 272, 0xFF101820);
     quad(15, 15, 465, 257, 0xFF202C3A);
 
-    /* Header */
     quad(25, 25, 455, 55, 0xFF080808);
     quad(30, 30, 450, 34, 0xFF20A0FF);
     quad(30, 43, 450, 49, 0xFF304050);
 
-    /* Money */
     quad(35, 68, 445, 108, 0xFF080808);
     quad(42, 75, 438, 101, 0xFF203040);
     drawNumber(60, 78, money, 0xFF20FF80);
 
-    /* Car preview */
     quad(120, 118, 360, 190, 0xFF080808);
     quad(130, 125, 350, 183, 0xFF303840);
     playerCar(240, 0, damage);
 
-    /* Damage meter */
     quad(35, 195, 445, 215, 0xFF080808);
 
     for (int i = 0; i < 3; i++)
@@ -338,20 +362,12 @@ void drawGarage(int money, int damage, int repairCost,
         if (i < damage)
             c = 0xFFFF3030;
 
-        quad(
-            55 + i * 45,
-            201,
-            90 + i * 45,
-            209,
-            c
-        );
+        quad(55 + i * 45, 201, 90 + i * 45, 209, c);
     }
 
-    /* Repair price */
     quad(35, 222, 210, 250, 0xFF080808);
     drawNumber(45, 226, repairCost, 0xFFFFC040);
 
-    /* Repair button */
     if (damage > 0 && money >= repairCost)
     {
         quad(225, 222, 335, 250, 0xFF105020);
@@ -363,7 +379,6 @@ void drawGarage(int money, int damage, int repairCost,
         quad(232, 228, 328, 244, 0xFF505050);
     }
 
-    /* Exit button */
     quad(350, 222, 445, 250, 0xFF502020);
     quad(357, 228, 438, 244, 0xFFB03030);
 
@@ -399,14 +414,12 @@ void drawRaceResult(int won, int money, int frame)
         quad(90, 80, 390, 90, 0xFFFFD020);
         quad(110, 110, 370, 120, 0xFF20FF80);
 
-        /* Victory decorations */
         for (int i = 0; i < 8; i++)
         {
             int x = 90 + i * 40;
             quad(x, 150, x + 12, 165, 0xFFFFD020);
         }
 
-        /* Reward panel */
         quad(90, 175, 390, 210, 0xFF080808);
         drawNumber(125, 183, 2000, 0xFF20FF80);
     }
@@ -486,6 +499,12 @@ int main(void)
     int raceRemainder = 0;
     int raceReward = 2000;
 
+    /* Stage 7 rival system */
+    int rivalDistance = 0;
+    int rivalRemainder = 0;
+    int rivalSpeed = 140;
+    int rivalLane = 0;
+
     /* Button detection */
     unsigned int oldButtons = 0;
 
@@ -505,6 +524,11 @@ int main(void)
             raceTime = 3600;
             raceDistance = 0;
             raceRemainder = 0;
+
+            /* Reset rival */
+            rivalDistance = 0;
+            rivalRemainder = 0;
+            rivalSpeed = 140;
         }
 
         /* Enter garage */
@@ -519,7 +543,6 @@ int main(void)
         {
             repairCost = damage * 500;
 
-            /* Repair car */
             if (pressed & PSP_CTRL_CROSS)
             {
                 if (damage > 0 &&
@@ -530,13 +553,11 @@ int main(void)
                 }
             }
 
-            /* Exit garage */
             if (pressed & PSP_CTRL_CIRCLE)
             {
                 inGarage = 0;
             }
 
-            /* Exit game */
             if ((pad.Buttons & PSP_CTRL_START) &&
                 (pad.Buttons & PSP_CTRL_SELECT))
             {
@@ -628,6 +649,7 @@ int main(void)
             if (raceTime > 0)
                 raceTime--;
 
+            /* Player distance */
             raceRemainder += speed;
 
             if (raceRemainder >= 600)
@@ -636,11 +658,55 @@ int main(void)
                 raceRemainder %= 600;
             }
 
+            /* Rival speed changes during race */
+            int rivalPattern = (frame / 180) % 4;
+
+            if (rivalPattern == 0)
+                rivalSpeed = 132;
+            else if (rivalPattern == 1)
+                rivalSpeed = 145;
+            else if (rivalPattern == 2)
+                rivalSpeed = 155;
+            else
+                rivalSpeed = 138;
+
+            /* Rival distance */
+            rivalRemainder += rivalSpeed;
+
+            if (rivalRemainder >= 600)
+            {
+                rivalDistance += rivalRemainder / 600;
+                rivalRemainder %= 600;
+            }
+
+            /* Rival changes lane */
+            int lanePattern = (frame / 100) % 3;
+
+            if (lanePattern == 0)
+                rivalLane = -38;
+            else if (lanePattern == 1)
+                rivalLane = 0;
+            else
+                rivalLane = 38;
+
+            /* Finish check */
             if (raceDistance >= 600)
             {
-                raceDistance = 600;
-                raceState = 2;
-                money += raceReward;
+                if (rivalDistance >= 600 &&
+                    rivalDistance > raceDistance)
+                {
+                    raceState = 3;
+                }
+                else
+                {
+                    raceDistance = 600;
+                    raceState = 2;
+                    money += raceReward;
+                }
+            }
+            else if (rivalDistance >= 600)
+            {
+                raceState = 3;
             }
             else if (raceTime <= 0)
             {
@@ -693,6 +759,33 @@ int main(void)
         /* Police position */
         int policeY = 105 + policeChase * 45 / 100;
         int policeX = 240 - lane / 2;
+
+        /* Player position */
+        int cx = 240 + lane;
+
+        /* Rival screen position */
+        int rivalGap = rivalDistance - raceDistance;
+
+        int rivalY = 120;
+
+        if (rivalGap > 0)
+            rivalY = 190 - rivalGap * 75 / 220;
+        else
+            rivalY = 190 + (-rivalGap) / 3;
+
+        if (rivalY < 115)
+            rivalY = 115;
+
+        if (rivalY > 205)
+            rivalY = 205;
+
+        int rivalX = 240 + rivalLane;
+
+        /* Player position in race */
+        int playerPosition = 2;
+
+        if (raceDistance >= rivalDistance)
+            playerPosition = 1;
 
         /* Start drawing */
         sceGuStart(GU_DIRECT, list);
@@ -769,11 +862,14 @@ int main(void)
             }
         }
 
+        /* Rival car */
+        if (raceState == 1)
+        {
+            rivalCar(rivalX, rivalY, frame);
+        }
+
         /* Police car */
         policeCar(policeX, policeY, frame);
-
-        /* Player car position */
-        int cx = 240 + lane;
 
         /* Smoke */
         smokeEffect(cx, frame, damage);
@@ -846,7 +942,7 @@ int main(void)
         /* Race HUD */
         if (raceState == 1)
         {
-            /* Distance bar */
+            /* Player distance bar */
             quad(155, 38, 325, 57, 0xFF080808);
             quad(165, 45, 315, 57, 0xFF404040);
 
@@ -855,6 +951,24 @@ int main(void)
                 168 + raceDistance * 144 / 600,
                 54,
                 0xFF20D0FF
+            );
+
+            /* Rival progress marker */
+            int rivalMarker =
+                168 + rivalDistance * 144 / 600;
+
+            if (rivalMarker > 312)
+                rivalMarker = 312;
+
+            if (rivalMarker < 168)
+                rivalMarker = 168;
+
+            quad(
+                rivalMarker - 2,
+                43,
+                rivalMarker + 2,
+                58,
+                0xFFFF3030
             );
 
             /* Time bar */
@@ -866,6 +980,24 @@ int main(void)
                 77,
                 0xFFFFA020
             );
+
+            /* Position panel */
+            quad(180, 88, 300, 110, 0xFF080808);
+
+            /* Blue player marker */
+            quad(190, 94, 205, 104, 0xFF2020FF);
+
+            /* Position number */
+            drawDigit(
+                220,
+                90,
+                playerPosition,
+                1,
+                0xFFFFD020
+            );
+
+            /* Rival marker */
+            quad(255, 94, 270, 104, 0xFFFF3030);
         }
 
         /* Speedometer */
