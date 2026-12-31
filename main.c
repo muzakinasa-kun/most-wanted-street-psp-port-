@@ -1,3 +1,4 @@
+
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspdisplay.h>
@@ -10,12 +11,12 @@ PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
 #define W 480
 #define H 272
 #define MAX_BLACKLIST 10
+#define MAX_UPGRADE 5
+#define TRAFFIC_COUNT 3
 
 #define SAVE_PATH "ms0:/PSP/SAVEDATA/MWSTREET.DAT"
 #define SAVE_MAGIC 0x4D575350
 #define SAVE_VERSION 3
-
-#define MAX_UPGRADE 5
 
 static unsigned int list[262144]
 __attribute__((aligned(16)));
@@ -395,18 +396,14 @@ void playerCar(
         windowColor = 0xFF303030;
     }
 
-    /* Shadow */
     quad(cx - 47, 260, cx + 47, 272, 0xFF080808);
 
-    /* Racing tires */
     quad(cx - 41, 226, cx - 28, 264, 0xFF050505);
     quad(cx + 28, 226, cx + 41, 264, 0xFF050505);
 
-    /* Tire sidewall highlights */
     quad(cx - 39, 231, cx - 36, 258, 0xFF303030);
     quad(cx + 36, 231, cx + 39, 258, 0xFF303030);
 
-    /* Rim level 0 */
     if (rimLevel == 0)
     {
         quad(cx - 37, 238, cx - 30, 250, 0xFF707070);
@@ -415,8 +412,6 @@ void playerCar(
         quad(cx - 35, 241, cx - 32, 247, 0xFF202020);
         quad(cx + 32, 241, cx + 35, 247, 0xFF202020);
     }
-
-    /* Silver sport rims */
     else if (rimLevel == 1)
     {
         quad(cx - 38, 236, cx - 29, 252, 0xFFB0B0B0);
@@ -428,8 +423,6 @@ void playerCar(
         quad(cx - 34, 243, cx - 32, 246, 0xFFE0E0E0);
         quad(cx + 32, 243, cx + 34, 246, 0xFFE0E0E0);
     }
-
-    /* Gold racing rims */
     else
     {
         quad(cx - 38, 235, cx - 29, 253, 0xFFFFC040);
@@ -442,10 +435,8 @@ void playerCar(
         quad(cx + 32, 243, cx + 34, 246, 0xFFFFE080);
     }
 
-    /* Main rear body */
     quad(cx - 32, 220, cx + 32, 267, bodyColor);
 
-    /* Side skirts - Body kit 1 */
     if (bodyKitLevel >= 1)
     {
         quad(cx - 42, 239, cx - 29, 261, bodyColor);
@@ -454,12 +445,10 @@ void playerCar(
         quad(cx - 38, 257, cx - 28, 264, 0xFF101010);
         quad(cx + 28, 257, cx + 38, 264, 0xFF101010);
 
-        /* Front lip */
         quad(cx - 37, 263, cx + 37, 270, 0xFF101010);
         quad(cx - 29, 263, cx + 29, 266, bodyColor);
     }
 
-    /* Widebody kit - Body kit 2 */
     if (bodyKitLevel >= 2)
     {
         quad(cx - 46, 235, cx - 30, 261, 0xFF101010);
@@ -468,11 +457,9 @@ void playerCar(
         quad(cx - 42, 239, cx - 33, 257, bodyColor);
         quad(cx + 33, 239, cx + 42, 257, bodyColor);
 
-        /* Wide front splitter */
         quad(cx - 43, 264, cx + 43, 272, 0xFF202020);
         quad(cx - 35, 264, cx + 35, 267, bodyColor);
 
-        /* Fender vents */
         quad(cx - 42, 244, cx - 36, 247, 0xFF050505);
         quad(cx + 36, 244, cx + 42, 247, 0xFF050505);
 
@@ -480,18 +467,14 @@ void playerCar(
         quad(cx + 36, 250, cx + 42, 253, 0xFF050505);
     }
 
-    /* Rear bumper */
     quad(cx - 30, 255, cx + 30, 268, bodyColor);
     quad(cx - 25, 264, cx + 25, 269, trimColor);
 
-    /* Exhaust pipes */
     quad(cx - 19, 267, cx - 11, 272, 0xFF909090);
     quad(cx + 11, 267, cx + 19, 272, 0xFF909090);
 
-    /* Main hood */
     quad(cx - 25, 198, cx + 25, 240, hoodColor);
 
-    /* Hood racing lines */
     if (paintColor == 4 || paintColor == 5)
     {
         quad(cx - 13, 201, cx - 9, 235, 0xFF606060);
@@ -503,34 +486,26 @@ void playerCar(
         quad(cx + 9, 201, cx + 13, 235, 0xFF202020);
     }
 
-    /* Windshield */
     quad(cx - 19, 203, cx + 19, 222, windowColor);
-
-    /* Windshield reflection */
     quad(cx - 15, 205, cx - 11, 217, 0xFF90A0B0);
     quad(cx + 7, 205, cx + 11, 217, 0xFF90A0B0);
 
-    /* Front window */
     quad(cx - 21, 224, cx + 21, 239, 0xFF80909A);
     quad(cx - 15, 226, cx - 11, 236, 0xFFB0C0D0);
     quad(cx + 11, 226, cx + 15, 236, 0xFFB0C0D0);
 
-    /* Front headlights */
     quad(cx - 34, 220, cx - 25, 229, 0xFFB0D0FF);
     quad(cx + 25, 220, cx + 34, 229, 0xFFB0D0FF);
 
     quad(cx - 32, 222, cx - 27, 226, 0xFFFFFFFF);
     quad(cx + 27, 222, cx + 32, 226, 0xFFFFFFFF);
 
-    /* Front grille */
     quad(cx - 22, 238, cx + 22, 245, 0xFF080808);
     quad(cx - 17, 240, cx + 17, 242, 0xFF404040);
 
-    /* Front bumper */
     quad(cx - 31, 245, cx + 31, 253, bodyColor);
     quad(cx - 22, 249, cx + 22, 253, 0xFF101010);
 
-    /* Spoiler level 1 */
     if (spoilerLevel == 1)
     {
         quad(cx - 35, 194, cx + 35, 199, 0xFF101010);
@@ -540,8 +515,6 @@ void playerCar(
 
         quad(cx - 31, 191, cx + 31, 194, 0xFF505050);
     }
-
-    /* Wide racing spoiler level 2 */
     else if (spoilerLevel >= 2)
     {
         quad(cx - 45, 191, cx + 45, 198, 0xFF101010);
@@ -553,7 +526,6 @@ void playerCar(
         quad(cx - 39, 193, cx + 39, 196, 0xFF202020);
     }
 
-    /* Damage details */
     if (damage >= 1)
     {
         quad(cx - 20, 201, cx - 8, 204, 0xFF202020);
@@ -574,7 +546,6 @@ void playerCar(
         quad(cx - 25, 250, cx - 12, 254, 0xFF101010);
     }
 
-    /* Brake lights */
     if (braking)
     {
         quad(cx - 29, 253, cx - 17, 264, 0xFF2020FF);
@@ -589,10 +560,7 @@ void playerCar(
         quad(cx + 17, 253, cx + 29, 264, 0xFF3030A0);
     }
 
-    /* Rear license plate */
     quad(cx - 10, 263, cx + 10, 267, 0xFFE0E0E0);
-
-    /* Bottom bumper */
     quad(cx - 25, 267, cx + 25, 270, 0xFF080808);
 }
 
@@ -704,6 +672,43 @@ void rivalCar(
         rivalQuad(cx, y, 11, 27, 17, 31,
                   scale, 0xFFFF3030);
     }
+}
+
+/* Stage 14 - Traffic car */
+void trafficCar(int cx, int y, int type)
+{
+    unsigned int body;
+
+    if (type == 0)
+        body = 0xFFB02020;
+    else if (type == 1)
+        body = 0xFF2040B0;
+    else if (type == 2)
+        body = 0xFFE0E0E0;
+    else
+        body = 0xFF20A050;
+
+    quad(cx - 19, y + 18, cx - 14, y + 36,
+         0xFF050505);
+    quad(cx + 14, y + 18, cx + 19, y + 36,
+         0xFF050505);
+
+    quad(cx - 16, y + 12, cx + 16, y + 35,
+         body);
+
+    quad(cx - 12, y + 7, cx + 12, y + 22,
+         0xFF607080);
+
+    quad(cx - 9, y + 9, cx - 4, y + 18,
+         0xFFB0C0D0);
+
+    quad(cx - 15, y + 26, cx - 9, y + 31,
+         0xFFFF2020);
+    quad(cx + 9, y + 26, cx + 15, y + 31,
+         0xFFFF2020);
+
+    quad(cx - 7, y + 32, cx + 7, y + 35,
+         0xFFE0E0E0);
 }
 
 void drawImpact(int cx, int frame)
@@ -1182,6 +1187,13 @@ int main(void)
 
     int rivalCollisionCooldown = 0;
     int impactTimer = 0;
+
+    /* Stage 14 - Traffic variables */
+    int trafficProgress[TRAFFIC_COUNT] = {5, 35, 65};
+    int trafficLane[TRAFFIC_COUNT] = {-45, 0, 45};
+    int trafficType[TRAFFIC_COUNT] = {0, 1, 2};
+    int trafficSpeed[TRAFFIC_COUNT] = {1, 2, 3};
+    int trafficCooldown[TRAFFIC_COUNT] = {0, 0, 0};
 
     unsigned int oldButtons = 0;
 
@@ -1691,6 +1703,68 @@ int main(void)
         if (impactTimer > 0)
             impactTimer--;
 
+        /* Stage 14 - Traffic movement and collision */
+        for (int i = 0; i < TRAFFIC_COUNT; i++)
+        {
+            if (trafficCooldown[i] > 0)
+                trafficCooldown[i]--;
+
+            trafficProgress[i] +=
+                trafficSpeed[i] + speed / 100;
+
+            if (trafficProgress[i] >= 100)
+            {
+                trafficProgress[i] = 0;
+
+                trafficLane[i] =
+                    ((frame / 30 + i * 2) % 3 - 1) * 45;
+
+                trafficType[i] =
+                    (trafficType[i] + 1) % 4;
+
+                trafficSpeed[i] =
+                    1 + ((frame / 20 + i) % 3);
+            }
+
+            int trafficY =
+                120 + trafficProgress[i] / 2;
+
+            int trafficX =
+                240 + trafficLane[i];
+
+            int horizontalDistance =
+                trafficX - (240 + lane);
+
+            if (horizontalDistance < 0)
+                horizontalDistance = -horizontalDistance;
+
+            if (trafficY >= 165 &&
+                horizontalDistance < 38 &&
+                trafficCooldown[i] == 0)
+            {
+                speed -= 55;
+
+                if (speed < 0)
+                    speed = 0;
+
+                if (damage < 3)
+                    damage++;
+
+                impactTimer = 18;
+                trafficCooldown[i] = 120;
+                trafficProgress[i] = 0;
+
+                saveGame(
+                    money, damage,
+                    blacklistRank, defeatedRivals,
+                    engineLevel, turboLevel,
+                    handlingLevel, nitroLevel,
+                    paintColor, bodyKitLevel,
+                    spoilerLevel, rimLevel
+                );
+            }
+        }
+
         /* Police chase */
         if (speed >= 80)
         {
@@ -1872,6 +1946,22 @@ int main(void)
                 rivalX, rivalY,
                 frame, rivalScale,
                 bossChallenge
+            );
+        }
+
+        /* Stage 14 - Draw traffic cars */
+        for (int i = 0; i < TRAFFIC_COUNT; i++)
+        {
+            int trafficY =
+                120 + trafficProgress[i] / 2;
+
+            int trafficX =
+                240 + trafficLane[i];
+
+            trafficCar(
+                trafficX,
+                trafficY,
+                trafficType[i]
             );
         }
 
