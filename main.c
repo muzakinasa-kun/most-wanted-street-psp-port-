@@ -286,14 +286,29 @@ int main(void)
         /* Police chase intensity */
         if (speed >= 80)
         {
-            if (policeChase < 100)
-                policeChase++;
+            int chaseStep = 1 + (speed - 80) / 55;
+
+            if (chaseStep > 5)
+                chaseStep = 5;
+
+            policeChase += chaseStep;
+
+            if (policeChase > 100)
+                policeChase = 100;
         }
         else
         {
-            if (policeChase > 20)
-                policeChase--;
+            policeChase -= 2;
+
+            if (policeChase < 20)
+                policeChase = 20;
         }
+
+        /* Police moves closer at high speed */
+        int policeY = 105 + policeChase * 45 / 100;
+
+        /* Police follows player's lane */
+        int policeX = 240 - lane / 2;
 
         /* Start drawing */
         sceGuStart(GU_DIRECT, list);
@@ -345,10 +360,7 @@ int main(void)
             );
         }
 
-        /* Police car ALWAYS visible */
-        int policeY = 125 + policeChase / 8;
-        int policeX = 240 - lane / 2;
-
+        /* Police car */
         policeCar(policeX, policeY, frame);
 
         /* Player car */
