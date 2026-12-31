@@ -236,6 +236,9 @@ int main(void)
     /* Police chase */
     int policeChase = 20;
 
+    /* Collision cooldown */
+    int collisionCooldown = 0;
+
     while (1)
     {
         sceCtrlReadBufferPositive(&pad, 1);
@@ -283,6 +286,10 @@ int main(void)
         if (rpm > 7400)
             rpm = 7400;
 
+        /* Reduce collision cooldown */
+        if (collisionCooldown > 0)
+            collisionCooldown--;
+
         /* Police chase intensity */
         if (speed >= 80)
         {
@@ -304,20 +311,22 @@ int main(void)
                 policeChase = 20;
         }
 
-        /* Police moves closer at high speed */
-        int policeY = 105 + policeChase * 45 / 100;
-
-        /* Police collision simulation */
+        /* Police collision */
         if (policeChase >= 100 &&
-            lane >= -12 && lane <= 12)
+            lane >= -35 && lane <= 35 &&
+            collisionCooldown == 0)
         {
-            speed -= 40;
+            speed -= 80;
 
             if (speed < 0)
                 speed = 0;
 
-            policeChase = 65;
+            policeChase = 55;
+            collisionCooldown = 180;
         }
+
+        /* Police moves closer */
+        int policeY = 105 + policeChase * 45 / 100;
 
         /* Police follows player's lane */
         int policeX = 240 - lane / 2;
@@ -393,13 +402,10 @@ int main(void)
             (pad.Buttons & PSP_CTRL_DOWN) != 0
         );
 
-        /* Police chase meter background */
+        /* Police chase meter */
         quad(10, 12, 155, 30, 0xFF080808);
-
-        /* Meter border */
         quad(13, 15, 152, 27, 0xFF707070);
 
-        /* Meter fill */
         quad(
             16, 18,
             16 + policeChase * 130 / 100,
@@ -408,10 +414,20 @@ int main(void)
         );
 
         /* Police warning lights */
-        if (policeChase >= 80 && (frame / 8) % 2 == 0)
+        if (policeChase >= 80)
         {
-            quad(325, 12, 470, 32, 0xFFFF0000);
-            quad(335, 16, 460, 28, 0xFFFFFFFF);
+            quad(320, 10, 475, 34, 0xFF080808);
+
+            if ((frame / 8) % 2 == 0)
+            {
+                quad(325, 14, 395, 30, 0xFFFF1010);
+                quad(400, 14, 470, 30, 0xFF303060);
+            }
+            else
+            {
+                quad(325, 14, 395, 30, 0xFF303060);
+                quad(400, 14, 470, 30, 0xFF2020FF);
+            }
         }
 
         /* Speedometer */
