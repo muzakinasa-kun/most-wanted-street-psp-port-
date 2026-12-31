@@ -1,4 +1,3 @@
-
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspdisplay.h>
@@ -63,6 +62,28 @@ void drawDigit(int x, int y, int number,
     if (m & 0x10) quad(x, y+mid, x+t, y+h, color);
     if (m & 0x20) quad(x, y, x+t, y+mid, color);
     if (m & 0x40) quad(x, y+mid-t/2, x+w, y+mid+t/2, color);
+}
+
+/* Draw money and repair cost */
+void drawNumber(int x, int y, int number,
+                unsigned int color)
+{
+    if (number < 0)
+        number = 0;
+
+    int digits[6];
+    int count = 0;
+
+    do {
+        digits[count++] = number % 10;
+        number /= 10;
+    } while (number > 0 && count < 6);
+
+    for (int i = count - 1; i >= 0; i--)
+    {
+        drawDigit(x, y, digits[i], 1, color);
+        x += 18;
+    }
 }
 
 /* Road */
@@ -277,6 +298,89 @@ void policeCar(int cx, int y, int frame)
     }
 }
 
+/* Garage screen */
+void drawGarage(int money, int damage, int repairCost,
+                int frame)
+{
+    sceGuStart(GU_DIRECT, list);
+
+    sceGuClearColor(0xFF101020);
+    sceGuClear(
+        GU_COLOR_BUFFER_BIT |
+        GU_DEPTH_BUFFER_BIT
+    );
+
+    /* Garage background */
+    quad(0, 0, 480, 272, 0xFF101820);
+    quad(15, 15, 465, 257, 0xFF202C3A);
+
+    /* Header */
+    quad(25, 25, 455, 55, 0xFF080808);
+    quad(30, 30, 450, 34, 0xFF20A0FF);
+    quad(30, 43, 450, 49, 0xFF304050);
+
+    /* Money panel */
+    quad(35, 68, 445, 108, 0xFF080808);
+    quad(42, 75, 438, 101, 0xFF203040);
+
+    drawNumber(60, 78, money, 0xFF20FF80);
+
+    /* Car preview */
+    quad(120, 118, 360, 190, 0xFF080808);
+    quad(130, 125, 350, 183, 0xFF303840);
+
+    /* Damage meter */
+    quad(35, 195, 445, 215, 0xFF080808);
+
+    for (int i = 0; i < 3; i++)
+    {
+        unsigned int c = 0xFF303030;
+
+        if (i < damage)
+            c = 0xFFFF3030;
+
+        quad(
+            55 + i * 45,
+            201,
+            90 + i * 45,
+            209,
+            c
+        );
+    }
+
+    /* Repair price panel */
+    quad(35, 222, 210, 250, 0xFF080808);
+    drawNumber(45, 226, repairCost, 0xFFFFC040);
+
+    /* Repair button */
+    if (damage > 0 && money >= repairCost)
+    {
+        quad(225, 222, 335, 250, 0xFF105020);
+        quad(232, 228, 328, 244, 0xFF20A040);
+    }
+    else
+    {
+        quad(225, 222, 335, 250, 0xFF303030);
+        quad(232, 228, 328, 244, 0xFF505050);
+    }
+
+    /* Exit button */
+    quad(350, 222, 445, 250, 0xFF502020);
+    quad(357, 228, 438, 244, 0xFFB03030);
+
+    /* Small animated garage lights */
+    if ((frame / 15) % 2 == 0)
+        quad(40, 58, 440, 62, 0xFF20A0FF);
+    else
+        quad(40, 58, 440, 62, 0xFF205080);
+
+    sceGuFinish();
+    sceGuSync(0, 0);
+
+    sceDisplayWaitVblankStart();
+    sceGuSwapBuffers();
+}
+
 /* Main */
 int main(void)
 {
@@ -318,12 +422,72 @@ int main(void)
     /* Collision cooldown */
     int collisionCooldown = 0;
 
-    /* Car damage: 0 to 3 */
+    /* Car damage */
     int damage = 0;
+
+    /* Garage system */
+    int money = 5000;
+    int inGarage = 0;
+    int repairCost = 0;
+
+    /* Button detection */
+    unsigned int oldButtons = 0;
 
     while (1)
     {
         sceCtrlReadBufferPositive(&pad, 1);
+
+        int pressed = pad.Buttons & ~oldButtons;
+        oldButtons = pad.Buttons;
+
+        /* Enter garage */
+        if (!inGarage &&
+            (pressed & PSP_CTRL_TRIANGLE))
+        {
+            inGarage = 1;
+        }
+
+        /* Garage mode */
+        if (inGarage)
+        {
+            repairCost = damage * 500;
+
+            /* Repair car */
+            if (pressed & PSP_CTRL_CROSS)
+            {
+                if (damage > 0 &&
+                    money >= repairCost)
+                {
+                    money -= repairCost;
+                    damage = 0;
+                }
+            }
+
+            /* Exit garage */
+            if (pressed & PSP_CTRL_CIRCLE)
+            {
+                inGarage = 0;
+            }
+
+            /* Exit game */
+            if ((pad.Buttons & PSP_CTRL_START) &&
+                (pad.Buttons & PSP_CTRL_SELECT))
+            {
+                break;
+            }
+
+            drawGarage(
+                money,
+                damage,
+                repairCost,
+                frame
+            );
+
+            frame++;
+
+            sceKernelDelayThread(16667);
+            continue;
+        }
 
         /* Driving controls */
         if (pad.Buttons & PSP_CTRL_UP)
@@ -341,7 +505,8 @@ int main(void)
         /* Nitro */
         nitroActive = 0;
 
-        if ((pad.Buttons & PSP_CTRL_CIRCLE) && nitro > 0)
+        if ((pad.Buttons & PSP_CTRL_CIRCLE) &&
+            nitro > 0)
         {
             nitroActive = 1;
             nitro -= 2;
@@ -359,7 +524,8 @@ int main(void)
         if (lane < -70) lane = -70;
         if (lane > 70) lane = 70;
 
-        if (speed > 0 && !(pad.Buttons & PSP_CTRL_UP))
+        if (speed > 0 &&
+            !(pad.Buttons & PSP_CTRL_UP))
             speed--;
 
         /* RPM */
@@ -451,7 +617,9 @@ int main(void)
         /* Road markings */
         for (int i = 0; i < 7; i++)
         {
-            int y = (i * 45 + frame * (1 + speed / 60)) % 290;
+            int y = (i * 45 +
+                     frame * (1 + speed / 60)) % 290;
+
             int width = 2 + y / 40;
             int lineHeight = 8 + y / 12;
 
@@ -503,7 +671,6 @@ int main(void)
 
         /* Damage meter */
         quad(165, 12, 300, 30, 0xFF080808);
-
         quad(169, 16, 296, 26, 0xFF404040);
 
         for (int i = 0; i < 3; i++)
