@@ -1,4 +1,3 @@
-
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspdisplay.h>
@@ -18,7 +17,6 @@ typedef struct {
     short x, y, z;
 } Vertex;
 
-/* Rectangle drawing */
 void quad(int x1, int y1, int x2, int y2,
           unsigned int color)
 {
@@ -37,7 +35,7 @@ void quad(int x1, int y1, int x2, int y2,
     );
 }
 
-/* Digital 7-segment numbers */
+/* Digital numbers */
 void drawDigit(int x, int y, int number,
                int scale, unsigned int color)
 {
@@ -65,7 +63,6 @@ void drawDigit(int x, int y, int number,
     if (m & 0x40) quad(x, y+mid-t/2, x+w, y+mid+t/2, color);
 }
 
-/* Road trapezoid */
 void roadShape(int topLeft, int topRight,
                int bottomLeft, int bottomRight,
                unsigned int color)
@@ -85,7 +82,6 @@ void roadShape(int topLeft, int topRight,
     );
 }
 
-/* City buildings */
 void building(int x, int width, int height,
               unsigned int color, int frame)
 {
@@ -110,7 +106,6 @@ void building(int x, int width, int height,
     }
 }
 
-/* Street lamps */
 void lamp(int x, int frame)
 {
     quad(x, 90, x + 3, 160, 0xFF303030);
@@ -155,6 +150,48 @@ void playerCar(int cx, int braking)
     quad(cx - 25, 264, cx + 25, 267, 0xFF080808);
 }
 
+/* Police car */
+void policeCar(int cx, int y, int frame)
+{
+    /* Wheels */
+    quad(cx - 28, y + 23, cx - 20, y + 39, 0xFF050505);
+    quad(cx + 20, y + 23, cx + 28, y + 39, 0xFF050505);
+
+    /* Black car body */
+    quad(cx - 25, y + 13, cx + 25, y + 37, 0xFF101010);
+
+    /* White doors */
+    quad(cx - 23, y + 22, cx - 8, y + 34, 0xFFF0F0F0);
+    quad(cx + 8, y + 22, cx + 23, y + 34, 0xFFF0F0F0);
+
+    /* Front windshield */
+    quad(cx - 17, y + 5, cx + 17, y + 23, 0xFF708090);
+
+    /* Hood */
+    quad(cx - 22, y + 25, cx + 22, y + 36, 0xFF202020);
+
+    /* Front grille */
+    quad(cx - 10, y + 31, cx + 10, y + 35, 0xFF606060);
+
+    /* Headlights */
+    quad(cx - 22, y + 29, cx - 16, y + 34, 0xFFFFFFA0);
+    quad(cx + 16, y + 29, cx + 22, y + 34, 0xFFFFFFA0);
+
+    /* Police siren */
+    quad(cx - 13, y + 2, cx + 13, y + 7, 0xFF202020);
+
+    if ((frame / 8) % 2 == 0)
+    {
+        quad(cx - 12, y, cx - 2, y + 6, 0xFFFF1010);
+        quad(cx + 2, y, cx + 12, y + 6, 0xFF2020FF);
+    }
+    else
+    {
+        quad(cx - 12, y, cx - 2, y + 6, 0xFF2020FF);
+        quad(cx + 2, y, cx + 12, y + 6, 0xFFFF1010);
+    }
+}
+
 /* Main */
 int main(void)
 {
@@ -189,6 +226,9 @@ int main(void)
     int nitro = 100;
     int nitroActive = 0;
     int rpm = 800;
+
+    /* Police chase intensity */
+    int policeChase = 0;
 
     while (1)
     {
@@ -231,11 +271,23 @@ int main(void)
         if (speed > 0 && !(pad.Buttons & PSP_CTRL_UP))
             speed--;
 
-        /* RPM calculation */
+        /* RPM */
         rpm = 800 + speed * 22;
 
         if (rpm > 7400)
             rpm = 7400;
+
+        /* Police chase system */
+        if (speed >= 80)
+        {
+            if (policeChase < 100)
+                policeChase++;
+        }
+        else
+        {
+            if (policeChase > 0)
+                policeChase--;
+        }
 
         /* Start drawing */
         sceGuStart(GU_DIRECT, list);
@@ -287,10 +339,19 @@ int main(void)
             );
         }
 
+        /* Police car appears when chase starts */
+        if (policeChase > 0)
+        {
+            int policeY = 125 + policeChase / 4;
+            int policeX = 240 - lane / 2;
+
+            policeCar(policeX, policeY, frame);
+        }
+
         /* Player car */
         int cx = 240 + lane;
 
-        /* Blue nitro flames */
+        /* Nitro flames */
         if (nitroActive)
         {
             quad(cx - 22, 260, cx - 12, 272, 0xFFFF4000);
@@ -303,6 +364,16 @@ int main(void)
         playerCar(
             cx,
             (pad.Buttons & PSP_CTRL_DOWN) != 0
+        );
+
+        /* Police chase meter */
+        quad(10, 12, 150, 27, 0xFF101010);
+
+        quad(
+            15, 17,
+            15 + policeChase * 130 / 100,
+            23,
+            0xFFFF2020
         );
 
         /* Digital Speedometer */
@@ -333,7 +404,7 @@ int main(void)
         /* HUD background */
         quad(10, 245, 145, 260, 0xFF202020);
 
-        /* RPM Bar */
+        /* RPM bar */
         quad(330, 255, 470, 265, 0xFF101010);
 
         quad(
