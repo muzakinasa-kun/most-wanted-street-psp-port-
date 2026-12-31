@@ -14,7 +14,7 @@ PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
 
 #define SAVE_PATH "ms0:/PSP/SAVEDATA/MWSTREET.DAT"
 #define SAVE_MAGIC 0x4D575350
-#define SAVE_VERSION 2
+#define SAVE_VERSION 3
 
 #define MAX_UPGRADE 5
 
@@ -26,7 +26,7 @@ typedef struct {
     short x, y, z;
 } Vertex;
 
-/* Save data Stage 12 */
+/* Save data Stage 13 */
 typedef struct {
     unsigned int magic;
     int version;
@@ -34,17 +34,33 @@ typedef struct {
     int damage;
     int blacklistRank;
     int defeatedRivals;
+
     int engineLevel;
     int turboLevel;
     int handlingLevel;
     int nitroLevel;
+
+    int paintColor;
+    int bodyKitLevel;
+    int spoilerLevel;
+    int rimLevel;
 } SaveData;
 
-/* Save career and upgrades */
-void saveGame(int money, int damage,
-              int blacklistRank, int defeatedRivals,
-              int engineLevel, int turboLevel,
-              int handlingLevel, int nitroLevel)
+/* Save career, upgrades and customization */
+void saveGame(
+    int money,
+    int damage,
+    int blacklistRank,
+    int defeatedRivals,
+    int engineLevel,
+    int turboLevel,
+    int handlingLevel,
+    int nitroLevel,
+    int paintColor,
+    int bodyKitLevel,
+    int spoilerLevel,
+    int rimLevel
+)
 {
     SaveData data;
 
@@ -54,10 +70,16 @@ void saveGame(int money, int damage,
     data.damage = damage;
     data.blacklistRank = blacklistRank;
     data.defeatedRivals = defeatedRivals;
+
     data.engineLevel = engineLevel;
     data.turboLevel = turboLevel;
     data.handlingLevel = handlingLevel;
     data.nitroLevel = nitroLevel;
+
+    data.paintColor = paintColor;
+    data.bodyKitLevel = bodyKitLevel;
+    data.spoilerLevel = spoilerLevel;
+    data.rimLevel = rimLevel;
 
     sceIoMkdir("ms0:/PSP", 0777);
     sceIoMkdir("ms0:/PSP/SAVEDATA", 0777);
@@ -75,11 +97,21 @@ void saveGame(int money, int damage,
     }
 }
 
-/* Load old Stage 11 and new Stage 12 save */
-void loadGame(int *money, int *damage,
-              int *blacklistRank, int *defeatedRivals,
-              int *engineLevel, int *turboLevel,
-              int *handlingLevel, int *nitroLevel)
+/* Load Stage 11, 12 and 13 saves */
+void loadGame(
+    int *money,
+    int *damage,
+    int *blacklistRank,
+    int *defeatedRivals,
+    int *engineLevel,
+    int *turboLevel,
+    int *handlingLevel,
+    int *nitroLevel,
+    int *paintColor,
+    int *bodyKitLevel,
+    int *spoilerLevel,
+    int *rimLevel
+)
 {
     SaveData data = {0};
 
@@ -94,10 +126,10 @@ void loadGame(int *money, int *damage,
         int size = sceIoRead(file, &data, sizeof(SaveData));
         sceIoClose(file);
 
-        /* Stage 11 save size is 24 bytes */
         if (size >= 24 &&
             data.magic == SAVE_MAGIC &&
-            (data.version == 1 || data.version == 2) &&
+            data.version >= 1 &&
+            data.version <= SAVE_VERSION &&
             data.money >= 0 &&
             data.damage >= 0 &&
             data.damage <= 3 &&
@@ -110,12 +142,23 @@ void loadGame(int *money, int *damage,
             *blacklistRank = data.blacklistRank;
             *defeatedRivals = data.defeatedRivals;
 
-            if (data.version >= 2 && size >= sizeof(SaveData))
+            /* Stage 12 upgrades */
+            if (data.version >= 2 && size >= 40)
             {
                 *engineLevel = data.engineLevel;
                 *turboLevel = data.turboLevel;
                 *handlingLevel = data.handlingLevel;
                 *nitroLevel = data.nitroLevel;
+            }
+
+            /* Stage 13 customization */
+            if (data.version >= 3 &&
+                size >= sizeof(SaveData))
+            {
+                *paintColor = data.paintColor;
+                *bodyKitLevel = data.bodyKitLevel;
+                *spoilerLevel = data.spoilerLevel;
+                *rimLevel = data.rimLevel;
             }
         }
     }
@@ -125,15 +168,39 @@ void loadGame(int *money, int *damage,
     if (*handlingLevel < 0) *handlingLevel = 0;
     if (*nitroLevel < 0) *nitroLevel = 0;
 
-    if (*engineLevel > MAX_UPGRADE) *engineLevel = MAX_UPGRADE;
-    if (*turboLevel > MAX_UPGRADE) *turboLevel = MAX_UPGRADE;
-    if (*handlingLevel > MAX_UPGRADE) *handlingLevel = MAX_UPGRADE;
-    if (*nitroLevel > MAX_UPGRADE) *nitroLevel = MAX_UPGRADE;
+    if (*engineLevel > MAX_UPGRADE)
+        *engineLevel = MAX_UPGRADE;
+
+    if (*turboLevel > MAX_UPGRADE)
+        *turboLevel = MAX_UPGRADE;
+
+    if (*handlingLevel > MAX_UPGRADE)
+        *handlingLevel = MAX_UPGRADE;
+
+    if (*nitroLevel > MAX_UPGRADE)
+        *nitroLevel = MAX_UPGRADE;
+
+    if (*paintColor < 0) *paintColor = 0;
+    if (*paintColor > 5) *paintColor = 5;
+
+    if (*bodyKitLevel < 0) *bodyKitLevel = 0;
+    if (*bodyKitLevel > 2) *bodyKitLevel = 2;
+
+    if (*spoilerLevel < 0) *spoilerLevel = 0;
+    if (*spoilerLevel > 2) *spoilerLevel = 2;
+
+    if (*rimLevel < 0) *rimLevel = 0;
+    if (*rimLevel > 2) *rimLevel = 2;
 }
 
 /* Rectangle */
-void quad(int x1, int y1, int x2, int y2,
-          unsigned int color)
+void quad(
+    int x1,
+    int y1,
+    int x2,
+    int y2,
+    unsigned int color
+)
 {
     Vertex *v = sceGuGetMemory(sizeof(Vertex) * 4);
 
@@ -144,15 +211,21 @@ void quad(int x1, int y1, int x2, int y2,
 
     sceGuDrawArray(
         GU_TRIANGLE_STRIP,
-        GU_COLOR_8888 | GU_VERTEX_16BIT |
+        GU_COLOR_8888 |
+        GU_VERTEX_16BIT |
         GU_TRANSFORM_2D,
         4, 0, v
     );
 }
 
 /* Digital numbers */
-void drawDigit(int x, int y, int number,
-               int scale, unsigned int color)
+void drawDigit(
+    int x,
+    int y,
+    int number,
+    int scale,
+    unsigned int color
+)
 {
     const unsigned char masks[10] = {
         0x3F, 0x06, 0x5B, 0x4F, 0x66,
@@ -169,18 +242,41 @@ void drawDigit(int x, int y, int number,
 
     unsigned char m = masks[number];
 
-    if (m & 0x01) quad(x, y, x+w, y+t, color);
-    if (m & 0x02) quad(x+w-t, y, x+w, y+mid, color);
-    if (m & 0x04) quad(x+w-t, y+mid, x+w, y+h, color);
-    if (m & 0x08) quad(x, y+h-t, x+w, y+h, color);
-    if (m & 0x10) quad(x, y+mid, x+t, y+h, color);
-    if (m & 0x20) quad(x, y, x+t, y+mid, color);
-    if (m & 0x40) quad(x, y+mid-t/2, x+w, y+mid+t/2, color);
+    if (m & 0x01)
+        quad(x, y, x+w, y+t, color);
+
+    if (m & 0x02)
+        quad(x+w-t, y, x+w, y+mid, color);
+
+    if (m & 0x04)
+        quad(x+w-t, y+mid, x+w, y+h, color);
+
+    if (m & 0x08)
+        quad(x, y+h-t, x+w, y+h, color);
+
+    if (m & 0x10)
+        quad(x, y+mid, x+t, y+h, color);
+
+    if (m & 0x20)
+        quad(x, y, x+t, y+mid, color);
+
+    if (m & 0x40)
+        quad(
+            x,
+            y+mid-t/2,
+            x+w,
+            y+mid+t/2,
+            color
+        );
 }
 
 /* Draw number */
-void drawNumber(int x, int y, int number,
-                unsigned int color)
+void drawNumber(
+    int x,
+    int y,
+    int number,
+    unsigned int color
+)
 {
     if (number < 0)
         number = 0;
@@ -201,9 +297,13 @@ void drawNumber(int x, int y, int number,
 }
 
 /* Road */
-void roadShape(int topLeft, int topRight,
-               int bottomLeft, int bottomRight,
-               unsigned int color)
+void roadShape(
+    int topLeft,
+    int topRight,
+    int bottomLeft,
+    int bottomRight,
+    unsigned int color
+)
 {
     Vertex *v = sceGuGetMemory(sizeof(Vertex) * 4);
 
@@ -214,15 +314,21 @@ void roadShape(int topLeft, int topRight,
 
     sceGuDrawArray(
         GU_TRIANGLE_STRIP,
-        GU_COLOR_8888 | GU_VERTEX_16BIT |
+        GU_COLOR_8888 |
+        GU_VERTEX_16BIT |
         GU_TRANSFORM_2D,
         4, 0, v
     );
 }
 
 /* Buildings */
-void building(int x, int width, int height,
-              unsigned int color, int frame)
+void building(
+    int x,
+    int width,
+    int height,
+    unsigned int color,
+    int frame
+)
 {
     int bottom = 155;
     int top = bottom - height;
@@ -262,42 +368,82 @@ void smokeEffect(int cx, int frame, int damage)
 
     int rise = (frame / 4) % 12;
 
-    quad(cx - 13 - rise / 2, 190 - rise,
-         cx - 3 - rise / 2, 200 - rise,
-         0xFF707070);
+    quad(
+        cx - 13 - rise / 2,
+        190 - rise,
+        cx - 3 - rise / 2,
+        200 - rise,
+        0xFF707070
+    );
 
-    quad(cx + 3 + rise / 2, 184 - rise,
-         cx + 14 + rise / 2, 196 - rise,
-         0xFF909090);
+    quad(
+        cx + 3 + rise / 2,
+        184 - rise,
+        cx + 14 + rise / 2,
+        196 - rise,
+        0xFF909090
+    );
 
     if (damage >= 2)
     {
-        quad(cx - 23, 184 - rise / 2,
-             cx - 12, 194 - rise / 2,
-             0xFF606060);
+        quad(
+            cx - 23, 184 - rise / 2,
+            cx - 12, 194 - rise / 2,
+            0xFF606060
+        );
 
-        quad(cx + 12, 180 - rise / 2,
-             cx + 24, 192 - rise / 2,
-             0xFF707070);
+        quad(
+            cx + 12, 180 - rise / 2,
+            cx + 24, 192 - rise / 2,
+            0xFF707070
+        );
     }
 
     if (damage >= 3)
     {
-        quad(cx - 8, 174 - rise,
-             cx + 4, 186 - rise,
-             0xFF505050);
+        quad(
+            cx - 8, 174 - rise,
+            cx + 4, 186 - rise,
+            0xFF505050
+        );
 
-        quad(cx + 5, 170 - rise,
-             cx + 16, 182 - rise,
-             0xFF606060);
+        quad(
+            cx + 5, 170 - rise,
+            cx + 16, 182 - rise,
+            0xFF606060
+        );
     }
 }
 
-/* Player car */
-void playerCar(int cx, int braking, int damage)
+/* Custom paint colors */
+unsigned int getPaintColor(int paint)
 {
-    unsigned int bodyColor = 0xFF1010A8;
-    unsigned int hoodColor = 0xFF2020D8;
+    switch (paint)
+    {
+        case 0: return 0xFF1010A8; /* Blue */
+        case 1: return 0xFFB01010; /* Red */
+        case 2: return 0xFF10A030; /* Green */
+        case 3: return 0xFFE0D020; /* Yellow */
+        case 4: return 0xFF202020; /* Black */
+        case 5: return 0xFFE0E0E0; /* White */
+    }
+
+    return 0xFF1010A8;
+}
+
+/* Player car Stage 13 */
+void playerCar(
+    int cx,
+    int braking,
+    int damage,
+    int paintColor,
+    int bodyKitLevel,
+    int spoilerLevel,
+    int rimLevel
+)
+{
+    unsigned int bodyColor = getPaintColor(paintColor);
+    unsigned int hoodColor = bodyColor;
     unsigned int windowColor = 0xFF607080;
 
     if (damage == 1)
@@ -319,25 +465,83 @@ void playerCar(int cx, int braking, int damage)
         windowColor = 0xFF303030;
     }
 
+    /* Wheels */
     quad(cx - 37, 222, cx - 25, 263, 0xFF050505);
     quad(cx + 25, 222, cx + 37, 263, 0xFF050505);
 
+    /* Rim customization */
+    if (rimLevel == 0)
+    {
+        quad(cx - 34, 238, cx - 28, 249, 0xFF707070);
+        quad(cx + 28, 238, cx + 34, 249, 0xFF707070);
+    }
+    else if (rimLevel == 1)
+    {
+        quad(cx - 35, 235, cx - 27, 252, 0xFFB0B0B0);
+        quad(cx + 27, 235, cx + 35, 252, 0xFFB0B0B0);
+
+        quad(cx - 33, 240, cx - 29, 247, 0xFF303030);
+        quad(cx + 29, 240, cx + 33, 247, 0xFF303030);
+    }
+    else
+    {
+        quad(cx - 35, 234, cx - 26, 253, 0xFFFFC040);
+        quad(cx + 26, 234, cx + 35, 253, 0xFFFFC040);
+
+        quad(cx - 33, 239, cx - 28, 248, 0xFF202020);
+        quad(cx + 28, 239, cx + 33, 248, 0xFF202020);
+    }
+
+    /* Main body */
     quad(cx - 30, 218, cx + 30, 267, bodyColor);
 
-    quad(cx - 33, 235, cx - 29, 258, 0xFF3030D0);
-    quad(cx + 29, 235, cx + 33, 258, 0xFF3030D0);
+    /* Body kit */
+    if (bodyKitLevel >= 1)
+    {
+        quad(cx - 39, 238, cx - 29, 258, bodyColor);
+        quad(cx + 29, 238, cx + 39, 258, bodyColor);
+        quad(cx - 34, 260, cx + 34, 269, 0xFF101010);
+    }
 
+    if (bodyKitLevel >= 2)
+    {
+        quad(cx - 42, 242, cx - 30, 259, 0xFF101010);
+        quad(cx + 30, 242, cx + 42, 259, 0xFF101010);
+
+        quad(cx - 35, 263, cx + 35, 272, 0xFF202020);
+        quad(cx - 30, 264, cx + 30, 267, bodyColor);
+    }
+
+    /* Hood */
     quad(cx - 24, 198, cx + 24, 239, hoodColor);
 
+    /* Windows */
     quad(cx - 18, 203, cx + 18, 220, windowColor);
     quad(cx - 20, 224, cx + 20, 237, 0xFF80909A);
 
+    /* Front details */
     quad(cx - 34, 220, cx - 26, 228, 0xFF101080);
     quad(cx + 26, 220, cx + 34, 228, 0xFF101080);
 
     quad(cx - 32, 215, cx + 32, 220, 0xFF080808);
     quad(cx - 27, 211, cx + 27, 215, 0xFF202020);
 
+    /* Spoiler */
+    if (spoilerLevel == 1)
+    {
+        quad(cx - 34, 194, cx + 34, 199, 0xFF101010);
+        quad(cx - 28, 194, cx - 24, 205, 0xFF202020);
+        quad(cx + 24, 194, cx + 28, 205, 0xFF202020);
+    }
+    else if (spoilerLevel >= 2)
+    {
+        quad(cx - 43, 191, cx + 43, 197, 0xFF101010);
+        quad(cx - 34, 194, cx - 29, 207, 0xFF303030);
+        quad(cx + 29, 194, cx + 34, 207, 0xFF303030);
+        quad(cx - 40, 190, cx + 40, 193, 0xFFB0B0B0);
+    }
+
+    /* Damage appearance */
     if (damage >= 1)
     {
         quad(cx - 20, 201, cx - 8, 204, 0xFF202020);
@@ -358,6 +562,7 @@ void playerCar(int cx, int braking, int damage)
         quad(cx - 25, 250, cx - 12, 254, 0xFF101010);
     }
 
+    /* Brake lights */
     if (braking)
     {
         quad(cx - 27, 253, cx - 17, 263, 0xFF2020FF);
@@ -406,9 +611,16 @@ void policeCar(int cx, int y, int frame)
 }
 
 /* Rival rectangle */
-void rivalQuad(int cx, int y,
-               int x1, int y1, int x2, int y2,
-               int scale, unsigned int color)
+void rivalQuad(
+    int cx,
+    int y,
+    int x1,
+    int y1,
+    int x2,
+    int y2,
+    int scale,
+    unsigned int color
+)
 {
     quad(
         cx + x1 * scale,
@@ -420,8 +632,13 @@ void rivalQuad(int cx, int y,
 }
 
 /* Rival car */
-void rivalCar(int cx, int y, int frame,
-              int scale, int boss)
+void rivalCar(
+    int cx,
+    int y,
+    int frame,
+    int scale,
+    int boss
+)
 {
     unsigned int body = 0xFFB02020;
     unsigned int hood = 0xFFE03030;
@@ -436,16 +653,19 @@ void rivalCar(int cx, int y, int frame,
 
     rivalQuad(cx, y, -23, 17, -16, 32,
               scale, 0xFF050505);
+
     rivalQuad(cx, y, 16, 17, 23, 32,
               scale, 0xFF050505);
 
     rivalQuad(cx, y, -20, 13, 20, 31,
               scale, body);
+
     rivalQuad(cx, y, -17, 18, 17, 30,
               scale, hood);
 
     rivalQuad(cx, y, -14, 5, 14, 20,
               scale, 0xFF607080);
+
     rivalQuad(cx, y, -10, 7, 10, 17,
               scale, 0xFF203040);
 
@@ -454,6 +674,7 @@ void rivalCar(int cx, int y, int frame,
 
     rivalQuad(cx, y, -18, 28, -10, 31,
               scale, 0xFFFFD040);
+
     rivalQuad(cx, y, 10, 28, 18, 31,
               scale, 0xFFFFD040);
 
@@ -464,6 +685,7 @@ void rivalCar(int cx, int y, int frame,
     {
         rivalQuad(cx, y, -20, 12, -15, 29,
                   scale, 0xFFB040FF);
+
         rivalQuad(cx, y, 15, 12, 20, 29,
                   scale, 0xFFB040FF);
 
@@ -478,6 +700,7 @@ void rivalCar(int cx, int y, int frame,
     {
         rivalQuad(cx, y, -17, 27, -11, 31,
                   scale, 0xFFFF3030);
+
         rivalQuad(cx, y, 11, 27, 17, 31,
                   scale, 0xFFFF3030);
     }
@@ -528,9 +751,17 @@ void drawBlacklist(int rank, int money, int reward)
     drawNumber(18, 140, reward, 0xFFFFC040);
 }
 
-/* Garage screen */
-void drawGarage(int money, int damage, int repairCost,
-                int frame)
+/* Garage repair screen */
+void drawGarage(
+    int money,
+    int damage,
+    int repairCost,
+    int frame,
+    int paintColor,
+    int bodyKitLevel,
+    int spoilerLevel,
+    int rimLevel
+)
 {
     sceGuStart(GU_DIRECT, list);
 
@@ -550,7 +781,14 @@ void drawGarage(int money, int damage, int repairCost,
 
     quad(120, 118, 360, 190, 0xFF080808);
     quad(130, 125, 350, 183, 0xFF303840);
-    playerCar(240, 0, damage);
+
+    playerCar(
+        240, 0, damage,
+        paintColor,
+        bodyKitLevel,
+        spoilerLevel,
+        rimLevel
+    );
 
     quad(35, 195, 445, 215, 0xFF080808);
 
@@ -594,13 +832,15 @@ void drawGarage(int money, int damage, int repairCost,
 }
 
 /* Upgrade shop */
-void drawUpgradeShop(int money,
-                     int engineLevel,
-                     int turboLevel,
-                     int handlingLevel,
-                     int nitroLevel,
-                     int selected,
-                     int frame)
+void drawUpgradeShop(
+    int money,
+    int engineLevel,
+    int turboLevel,
+    int handlingLevel,
+    int nitroLevel,
+    int selected,
+    int frame
+)
 {
     int levels[4];
     int costs[4];
@@ -627,11 +867,9 @@ void drawUpgradeShop(int money,
     quad(35, 29, 445, 35, 0xFFFFA020);
     quad(35, 41, 445, 46, 0xFF604020);
 
-    /* Money */
     quad(30, 60, 450, 91, 0xFF080808);
     drawNumber(45, 65, money, 0xFF20FF80);
 
-    /* Upgrade rows */
     for (int i = 0; i < 4; i++)
     {
         int y = 101 + i * 36;
@@ -650,7 +888,6 @@ void drawUpgradeShop(int money,
             quad(28, y, 452, y + 31, 0xFF101820);
         }
 
-        /* Upgrade level indicators */
         for (int j = 0; j < MAX_UPGRADE; j++)
         {
             unsigned int c = 0xFF303030;
@@ -658,29 +895,31 @@ void drawUpgradeShop(int money,
             if (j < levels[i])
                 c = 0xFF20D0FF;
 
-            quad(190 + j * 17, y + 10,
-                 202 + j * 17, y + 20, c);
+            quad(
+                190 + j * 17,
+                y + 10,
+                202 + j * 17,
+                y + 20,
+                c
+            );
         }
 
         if (levels[i] >= MAX_UPGRADE)
-        {
             quad(300, y + 7, 440, y + 24, 0xFF105030);
-        }
         else if (money >= costs[i])
-        {
             quad(300, y + 7, 440, y + 24, 0xFF205020);
-        }
         else
-        {
             quad(300, y + 7, 440, y + 24, 0xFF502020);
-        }
 
-        drawNumber(310, y + 9, costs[i],
-                   levels[i] >= MAX_UPGRADE ?
-                   0xFF20FF80 : 0xFFFFC040);
+        drawNumber(
+            310,
+            y + 9,
+            costs[i],
+            levels[i] >= MAX_UPGRADE ?
+            0xFF20FF80 : 0xFFFFC040
+        );
     }
 
-    /* Selected item indicator */
     quad(35, 245, 445, 250, 0xFF405060);
 
     sceGuFinish();
@@ -690,10 +929,151 @@ void drawUpgradeShop(int money,
     sceGuSwapBuffers();
 }
 
+/* Customization shop */
+void drawCustomization(
+    int money,
+    int paintColor,
+    int bodyKitLevel,
+    int spoilerLevel,
+    int rimLevel,
+    int selected,
+    int damage,
+    int frame
+)
+{
+    int levels[4];
+
+    levels[0] = paintColor;
+    levels[1] = bodyKitLevel;
+    levels[2] = spoilerLevel;
+    levels[3] = rimLevel;
+
+    int costs[4];
+
+    costs[0] = 500;
+    costs[1] = 1500 + bodyKitLevel * 1500;
+    costs[2] = 1200 + spoilerLevel * 1300;
+    costs[3] = 1000 + rimLevel * 1200;
+
+    sceGuStart(GU_DIRECT, list);
+
+    sceGuClearColor(0xFF101020);
+    sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
+
+    quad(0, 0, 480, 272, 0xFF101820);
+    quad(15, 12, 465, 260, 0xFF202C3A);
+
+    quad(25, 20, 455, 48, 0xFF080808);
+    quad(35, 29, 445, 35, 0xFFFF40C0);
+
+    /* Money */
+    quad(30, 55, 450, 82, 0xFF080808);
+    drawNumber(45, 59, money, 0xFF20FF80);
+
+    /* Car preview */
+    quad(125, 86, 355, 166, 0xFF080808);
+    quad(135, 94, 345, 158, 0xFF303840);
+
+    playerCar(
+        240, 0, damage,
+        paintColor,
+        bodyKitLevel,
+        spoilerLevel,
+        rimLevel
+    );
+
+    /* Four customization rows */
+    for (int i = 0; i < 4; i++)
+    {
+        int y = 173 + i * 19;
+
+        if (selected == i)
+        {
+            quad(28, y, 452, y + 17, 0xFF205080);
+
+            if ((frame / 10) % 2 == 0)
+                quad(28, y, 34, y + 17, 0xFFFF40C0);
+            else
+                quad(28, y, 34, y + 17, 0xFF804080);
+        }
+        else
+        {
+            quad(28, y, 452, y + 17, 0xFF101820);
+        }
+
+        /* Level indicator */
+        if (i == 0)
+        {
+            for (int j = 0; j < 6; j++)
+            {
+                unsigned int c = 0xFF303030;
+
+                if (j == paintColor)
+                    c = getPaintColor(j);
+
+                quad(
+                    190 + j * 19,
+                    y + 4,
+                    203 + j * 19,
+                    y + 13,
+                    c
+                );
+            }
+
+            drawNumber(330, y + 1, costs[i], 0xFFFFC040);
+        }
+        else
+        {
+            int level = levels[i];
+
+            for (int j = 0; j < 2; j++)
+            {
+                unsigned int c = 0xFF303030;
+
+                if (j < level)
+                    c = 0xFFFF40C0;
+
+                quad(
+                    210 + j * 20,
+                    y + 4,
+                    224 + j * 20,
+                    y + 13,
+                    c
+                );
+            }
+
+            if (level >= 2)
+                quad(300, y + 3, 440, y + 14, 0xFF105030);
+            else if (money >= costs[i])
+                quad(300, y + 3, 440, y + 14, 0xFF205020);
+            else
+                quad(300, y + 3, 440, y + 14, 0xFF502020);
+
+            drawNumber(
+                310,
+                y + 1,
+                costs[i],
+                level >= 2 ? 0xFF20FF80 : 0xFFFFC040
+            );
+        }
+    }
+
+    sceGuFinish();
+    sceGuSync(0, 0);
+
+    sceDisplayWaitVblankStart();
+    sceGuSwapBuffers();
+}
+
 /* Race result */
-void drawRaceResult(int won, int money, int reward,
-                    int blacklistRank, int frame,
-                    int boss)
+void drawRaceResult(
+    int won,
+    int money,
+    int reward,
+    int blacklistRank,
+    int frame,
+    int boss
+)
 {
     sceGuStart(GU_DIRECT, list);
 
@@ -819,12 +1199,19 @@ int main(void)
     int garageMode = 0;
     int repairCost = 0;
     int selectedUpgrade = 0;
+    int selectedCustomization = 0;
 
-    /* Upgrade levels */
+    /* Performance upgrades */
     int engineLevel = 0;
     int turboLevel = 0;
     int handlingLevel = 0;
     int nitroLevel = 0;
+
+    /* Visual customization */
+    int paintColor = 0;
+    int bodyKitLevel = 0;
+    int spoilerLevel = 0;
+    int rimLevel = 0;
 
     /* Race */
     int raceState = 0;
@@ -837,7 +1224,7 @@ int main(void)
     int blacklistRank = 1;
     int defeatedRivals = 0;
 
-    /* Load career and upgrades */
+    /* Load career and all upgrades */
     loadGame(
         &money,
         &damage,
@@ -846,10 +1233,14 @@ int main(void)
         &engineLevel,
         &turboLevel,
         &handlingLevel,
-        &nitroLevel
+        &nitroLevel,
+        &paintColor,
+        &bodyKitLevel,
+        &spoilerLevel,
+        &rimLevel
     );
 
-    /* Nitro capacity from upgrade */
+    /* Nitro capacity */
     int nitroMax = 100 + nitroLevel * 25;
     nitro = nitroMax;
 
@@ -893,7 +1284,8 @@ int main(void)
             rivalCollisionCooldown = 0;
             impactTimer = 0;
 
-            bossChallenge = (blacklistRank == MAX_BLACKLIST);
+            bossChallenge =
+                (blacklistRank == MAX_BLACKLIST);
 
             if (bossChallenge)
             {
@@ -902,8 +1294,11 @@ int main(void)
             }
             else
             {
-                raceReward = 2000 + (blacklistRank - 1) * 1000;
-                rivalSpeed = 140 + (blacklistRank - 1) * 8;
+                raceReward =
+                    2000 + (blacklistRank - 1) * 1000;
+
+                rivalSpeed =
+                    140 + (blacklistRank - 1) * 8;
             }
         }
 
@@ -915,18 +1310,21 @@ int main(void)
             garageMode = 0;
         }
 
-        /* Garage and upgrade shop */
+        /* Garage system */
         if (inGarage)
         {
             repairCost = damage * 500;
 
-            /* Switch garage and upgrade shop */
+            /* Cycle Repair, Upgrade, Customization */
             if (pressed & PSP_CTRL_SQUARE)
             {
-                garageMode = !garageMode;
+                garageMode++;
+
+                if (garageMode > 2)
+                    garageMode = 0;
             }
 
-            /* Repair car */
+            /* Repair */
             if (garageMode == 0 &&
                 (pressed & PSP_CTRL_CROSS))
             {
@@ -939,12 +1337,14 @@ int main(void)
                         money, damage,
                         blacklistRank, defeatedRivals,
                         engineLevel, turboLevel,
-                        handlingLevel, nitroLevel
+                        handlingLevel, nitroLevel,
+                        paintColor, bodyKitLevel,
+                        spoilerLevel, rimLevel
                     );
                 }
             }
 
-            /* Upgrade shop controls */
+            /* Upgrade shop */
             if (garageMode == 1)
             {
                 if (pressed & PSP_CTRL_UP)
@@ -1004,7 +1404,9 @@ int main(void)
                             money, damage,
                             blacklistRank, defeatedRivals,
                             engineLevel, turboLevel,
-                            handlingLevel, nitroLevel
+                            handlingLevel, nitroLevel,
+                            paintColor, bodyKitLevel,
+                            spoilerLevel, rimLevel
                         );
                     }
                 }
@@ -1019,9 +1421,112 @@ int main(void)
                     frame
                 );
             }
+
+            /* Customization shop */
+            else if (garageMode == 2)
+            {
+                if (pressed & PSP_CTRL_UP)
+                {
+                    selectedCustomization--;
+
+                    if (selectedCustomization < 0)
+                        selectedCustomization = 3;
+                }
+
+                if (pressed & PSP_CTRL_DOWN)
+                {
+                    selectedCustomization++;
+
+                    if (selectedCustomization > 3)
+                        selectedCustomization = 0;
+                }
+
+                /* Buy paint or visual parts */
+                if (pressed & PSP_CTRL_CROSS)
+                {
+                    int cost = 0;
+                    int *level = 0;
+
+                    if (selectedCustomization == 0)
+                    {
+                        cost = 500;
+
+                        if (money >= cost)
+                        {
+                            money -= cost;
+                            paintColor++;
+
+                            if (paintColor > 5)
+                                paintColor = 0;
+
+                            saveGame(
+                                money, damage,
+                                blacklistRank, defeatedRivals,
+                                engineLevel, turboLevel,
+                                handlingLevel, nitroLevel,
+                                paintColor, bodyKitLevel,
+                                spoilerLevel, rimLevel
+                            );
+                        }
+                    }
+                    else
+                    {
+                        if (selectedCustomization == 1)
+                        {
+                            level = &bodyKitLevel;
+                            cost = 1500 + bodyKitLevel * 1500;
+                        }
+                        else if (selectedCustomization == 2)
+                        {
+                            level = &spoilerLevel;
+                            cost = 1200 + spoilerLevel * 1300;
+                        }
+                        else
+                        {
+                            level = &rimLevel;
+                            cost = 1000 + rimLevel * 1200;
+                        }
+
+                        if (*level < 2 && money >= cost)
+                        {
+                            money -= cost;
+                            (*level)++;
+
+                            saveGame(
+                                money, damage,
+                                blacklistRank, defeatedRivals,
+                                engineLevel, turboLevel,
+                                handlingLevel, nitroLevel,
+                                paintColor, bodyKitLevel,
+                                spoilerLevel, rimLevel
+                            );
+                        }
+                    }
+                }
+
+                drawCustomization(
+                    money,
+                    paintColor,
+                    bodyKitLevel,
+                    spoilerLevel,
+                    rimLevel,
+                    selectedCustomization,
+                    damage,
+                    frame
+                );
+            }
             else
             {
-                drawGarage(money, damage, repairCost, frame);
+                drawGarage(
+                    money,
+                    damage,
+                    repairCost,
+                    frame,
+                    paintColor,
+                    bodyKitLevel,
+                    spoilerLevel,
+                    rimLevel
+                );
             }
 
             /* Exit garage */
@@ -1038,8 +1543,11 @@ int main(void)
                     money, damage,
                     blacklistRank, defeatedRivals,
                     engineLevel, turboLevel,
-                    handlingLevel, nitroLevel
+                    handlingLevel, nitroLevel,
+                    paintColor, bodyKitLevel,
+                    spoilerLevel, rimLevel
                 );
+
                 break;
             }
 
@@ -1069,8 +1577,11 @@ int main(void)
                     money, damage,
                     blacklistRank, defeatedRivals,
                     engineLevel, turboLevel,
-                    handlingLevel, nitroLevel
+                    handlingLevel, nitroLevel,
+                    paintColor, bodyKitLevel,
+                    spoilerLevel, rimLevel
                 );
+
                 break;
             }
 
@@ -1238,7 +1749,9 @@ int main(void)
                         money, damage,
                         blacklistRank, defeatedRivals,
                         engineLevel, turboLevel,
-                        handlingLevel, nitroLevel
+                        handlingLevel, nitroLevel,
+                        paintColor, bodyKitLevel,
+                        spoilerLevel, rimLevel
                     );
                 }
             }
@@ -1304,7 +1817,9 @@ int main(void)
                 money, damage,
                 blacklistRank, defeatedRivals,
                 engineLevel, turboLevel,
-                handlingLevel, nitroLevel
+                handlingLevel, nitroLevel,
+                paintColor, bodyKitLevel,
+                spoilerLevel, rimLevel
             );
         }
 
@@ -1359,7 +1874,9 @@ int main(void)
                     money, damage,
                     blacklistRank, defeatedRivals,
                     engineLevel, turboLevel,
-                    handlingLevel, nitroLevel
+                    handlingLevel, nitroLevel,
+                    paintColor, bodyKitLevel,
+                    spoilerLevel, rimLevel
                 );
             }
         }
@@ -1404,8 +1921,10 @@ int main(void)
         /* Road markings */
         for (int i = 0; i < 7; i++)
         {
-            int y = (i * 45 +
-                     frame * (1 + speed / 60)) % 290;
+            int y = (
+                i * 45 +
+                frame * (1 + speed / 60)
+            ) % 290;
 
             int width = 2 + y / 40;
             int lineHeight = 8 + y / 12;
@@ -1447,7 +1966,7 @@ int main(void)
             );
         }
 
-        /* Boss warning banner */
+        /* Boss warning */
         if (bossChallenge && raceState == 1)
         {
             quad(165, 12, 315, 32, 0xFF180820);
@@ -1474,11 +1993,15 @@ int main(void)
             quad(cx + 14, 263, cx + 19, 272, 0xFFFFC080);
         }
 
-        /* Player */
+        /* Player car with customization */
         playerCar(
             cx,
             (pad.Buttons & PSP_CTRL_DOWN) != 0,
-            damage
+            damage,
+            paintColor,
+            bodyKitLevel,
+            spoilerLevel,
+            rimLevel
         );
 
         /* Impact */
@@ -1568,7 +2091,8 @@ int main(void)
                 43,
                 rivalMarker + 2,
                 58,
-                bossChallenge ? 0xFFFF40FF : 0xFFFF3030
+                bossChallenge ?
+                0xFFFF40FF : 0xFFFF3030
             );
 
             /* Time bar */
@@ -1594,12 +2118,16 @@ int main(void)
                 0xFFFFD020
             );
 
-            quad(255, 94, 270, 104,
-                 bossChallenge ? 0xFFB040FF : 0xFFFF3030);
+            quad(
+                255, 94, 270, 104,
+                bossChallenge ?
+                0xFFB040FF : 0xFFFF3030
+            );
         }
 
-        /* Blacklist completed indicator */
-        if (blacklistRank > MAX_BLACKLIST && raceState != 1)
+        /* Blacklist completed */
+        if (blacklistRank > MAX_BLACKLIST &&
+            raceState != 1)
         {
             quad(145, 38, 335, 82, 0xFF105030);
             quad(160, 50, 320, 58, 0xFFFFD020);
@@ -1609,9 +2137,26 @@ int main(void)
         /* Speedometer */
         quad(10, 210, 145, 265, 0xFF101010);
 
-        drawDigit(25, 218, speed / 100, 1, 0xFF20D0FF);
-        drawDigit(43, 218, (speed / 10) % 10, 1, 0xFF20D0FF);
-        drawDigit(61, 218, speed % 10, 1, 0xFF20D0FF);
+        drawDigit(
+            25, 218,
+            speed / 100,
+            1,
+            0xFF20D0FF
+        );
+
+        drawDigit(
+            43, 218,
+            (speed / 10) % 10,
+            1,
+            0xFF20D0FF
+        );
+
+        drawDigit(
+            61, 218,
+            speed % 10,
+            1,
+            0xFF20D0FF
+        );
 
         /* RPM */
         quad(330, 210, 470, 230, 0xFF101010);
@@ -1657,20 +2202,25 @@ int main(void)
                 money, damage,
                 blacklistRank, defeatedRivals,
                 engineLevel, turboLevel,
-                handlingLevel, nitroLevel
+                handlingLevel, nitroLevel,
+                paintColor, bodyKitLevel,
+                spoilerLevel, rimLevel
             );
+
             break;
         }
 
         sceKernelDelayThread(16667);
     }
 
-    /* Final save before exit */
+    /* Final save */
     saveGame(
         money, damage,
         blacklistRank, defeatedRivals,
         engineLevel, turboLevel,
-        handlingLevel, nitroLevel
+        handlingLevel, nitroLevel,
+        paintColor, bodyKitLevel,
+        spoilerLevel, rimLevel
     );
 
     sceGuTerm();
