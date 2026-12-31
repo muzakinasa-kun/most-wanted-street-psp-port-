@@ -1,7 +1,9 @@
+
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspdisplay.h>
 #include <pspctrl.h>
+#include <pspiofilemgr.h>
 
 PSP_MODULE_INFO("MOST WANTED PSP", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
@@ -10,6 +12,10 @@ PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER);
 #define H 272
 #define MAX_BLACKLIST 10
 
+#define SAVE_PATH "ms0:/PSP/SAVEDATA/MWSTREET.DAT"
+#define SAVE_MAGIC 0x4D575350
+#define SAVE_VERSION 1
+
 static unsigned int list[262144]
 __attribute__((aligned(16)));
 
@@ -17,6 +23,80 @@ typedef struct {
     unsigned int color;
     short x, y, z;
 } Vertex;
+
+/* Save data */
+typedef struct {
+    unsigned int magic;
+    int version;
+    int money;
+    int damage;
+    int blacklistRank;
+    int defeatedRivals;
+} SaveData;
+
+/* Save career progress */
+void saveGame(int money, int damage,
+              int blacklistRank, int defeatedRivals)
+{
+    SaveData data;
+
+    data.magic = SAVE_MAGIC;
+    data.version = SAVE_VERSION;
+    data.money = money;
+    data.damage = damage;
+    data.blacklistRank = blacklistRank;
+    data.defeatedRivals = defeatedRivals;
+
+    sceIoMkdir("ms0:/PSP", 0777);
+    sceIoMkdir("ms0:/PSP/SAVEDATA", 0777);
+
+    SceUID file = sceIoOpen(
+        SAVE_PATH,
+        PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC,
+        0777
+    );
+
+    if (file >= 0)
+    {
+        sceIoWrite(file, &data, sizeof(SaveData));
+        sceIoClose(file);
+    }
+}
+
+/* Load career progress */
+void loadGame(int *money, int *damage,
+              int *blacklistRank, int *defeatedRivals)
+{
+    SaveData data;
+
+    SceUID file = sceIoOpen(
+        SAVE_PATH,
+        PSP_O_RDONLY,
+        0777
+    );
+
+    if (file >= 0)
+    {
+        int size = sceIoRead(file, &data, sizeof(SaveData));
+        sceIoClose(file);
+
+        if (size == sizeof(SaveData) &&
+            data.magic == SAVE_MAGIC &&
+            data.version == SAVE_VERSION &&
+            data.money >= 0 &&
+            data.damage >= 0 &&
+            data.damage <= 3 &&
+            data.blacklistRank >= 1 &&
+            data.blacklistRank <= MAX_BLACKLIST + 1 &&
+            data.defeatedRivals >= 0)
+        {
+            *money = data.money;
+            *damage = data.damage;
+            *blacklistRank = data.blacklistRank;
+            *defeatedRivals = data.defeatedRivals;
+        }
+    }
+}
 
 /* Rectangle */
 void quad(int x1, int y1, int x2, int y2,
@@ -306,7 +386,7 @@ void rivalQuad(int cx, int y,
     );
 }
 
-/* Rival car: boss uses black and purple */
+/* Rival car */
 void rivalCar(int cx, int y, int frame,
               int scale, int boss)
 {
@@ -480,7 +560,7 @@ void drawGarage(int money, int damage, int repairCost,
     sceGuSwapBuffers();
 }
 
-/* Race result with special Boss victory */
+/* Race result */
 void drawRaceResult(int won, int money, int reward,
                     int blacklistRank, int frame,
                     int boss)
@@ -619,6 +699,14 @@ int main(void)
     int blacklistRank = 1;
     int defeatedRivals = 0;
 
+    /* Load saved career */
+    loadGame(
+        &money,
+        &damage,
+        &blacklistRank,
+        &defeatedRivals
+    );
+
     /* Rival */
     int rivalDistance = 0;
     int rivalRemainder = 0;
@@ -691,6 +779,14 @@ int main(void)
                 {
                     money -= repairCost;
                     damage = 0;
+
+                    /* Save after repair */
+                    saveGame(
+                        money,
+                        damage,
+                        blacklistRank,
+                        defeatedRivals
+                    );
                 }
             }
 
@@ -699,7 +795,15 @@ int main(void)
 
             if ((pad.Buttons & PSP_CTRL_START) &&
                 (pad.Buttons & PSP_CTRL_SELECT))
+            {
+                saveGame(
+                    money,
+                    damage,
+                    blacklistRank,
+                    defeatedRivals
+                );
                 break;
+            }
 
             drawGarage(money, damage, repairCost, frame);
 
@@ -724,7 +828,15 @@ int main(void)
 
             if ((pad.Buttons & PSP_CTRL_START) &&
                 (pad.Buttons & PSP_CTRL_SELECT))
+            {
+                saveGame(
+                    money,
+                    damage,
+                    blacklistRank,
+                    defeatedRivals
+                );
                 break;
+            }
 
             sceKernelDelayThread(16667);
             continue;
@@ -779,7 +891,6 @@ int main(void)
             if (raceTime > 0)
                 raceTime--;
 
-            /* Player distance */
             raceRemainder += speed;
 
             if (raceRemainder >= 600)
@@ -788,7 +899,7 @@ int main(void)
                 raceRemainder %= 600;
             }
 
-            /* Boss speed and aggressive behavior */
+            /* Rival speed */
             int rivalPattern = (frame / 150) % 4;
             int rivalBase;
 
@@ -870,17 +981,21 @@ int main(void)
                     raceDistance = 600;
                     raceState = 2;
 
-                    /* Give reward only once */
                     money += raceReward;
-
-                    /* Defeat current Blacklist rival */
                     defeatedRivals++;
 
-                    /* Unlock next rival */
                     blacklistRank++;
 
                     if (blacklistRank > MAX_BLACKLIST)
                         blacklistRank = MAX_BLACKLIST + 1;
+
+                    /* Save after winning */
+                    saveGame(
+                        money,
+                        damage,
+                        blacklistRank,
+                        defeatedRivals
+                    );
                 }
             }
             else if (rivalDistance >= 600)
@@ -940,6 +1055,13 @@ int main(void)
 
             policeChase = 55;
             collisionCooldown = 180;
+
+            saveGame(
+                money,
+                damage,
+                blacklistRank,
+                defeatedRivals
+            );
         }
 
         /* Police position */
@@ -988,6 +1110,13 @@ int main(void)
 
                 impactTimer = 18;
                 rivalCollisionCooldown = 150;
+
+                saveGame(
+                    money,
+                    damage,
+                    blacklistRank,
+                    defeatedRivals
+                );
             }
         }
 
@@ -1279,10 +1408,26 @@ int main(void)
 
         if ((pad.Buttons & PSP_CTRL_START) &&
             (pad.Buttons & PSP_CTRL_SELECT))
+        {
+            saveGame(
+                money,
+                damage,
+                blacklistRank,
+                defeatedRivals
+            );
             break;
+        }
 
         sceKernelDelayThread(16667);
     }
+
+    /* Final save before exit */
+    saveGame(
+        money,
+        damage,
+        blacklistRank,
+        defeatedRivals
+    );
 
     sceGuTerm();
     sceKernelExitGame();
