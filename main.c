@@ -307,6 +307,18 @@ int main(void)
         /* Police moves closer at high speed */
         int policeY = 105 + policeChase * 45 / 100;
 
+        /* Police collision simulation */
+        if (policeChase >= 100 &&
+            lane >= -12 && lane <= 12)
+        {
+            speed -= 40;
+
+            if (speed < 0)
+                speed = 0;
+
+            policeChase = 65;
+        }
+
         /* Police follows player's lane */
         int policeX = 240 - lane / 2;
 
@@ -394,6 +406,13 @@ int main(void)
             24,
             0xFFFF2020
         );
+
+        /* Police warning lights */
+        if (policeChase >= 80 && (frame / 8) % 2 == 0)
+        {
+            quad(325, 12, 470, 32, 0xFFFF0000);
+            quad(335, 16, 460, 28, 0xFFFFFFFF);
+        }
 
         /* Speedometer */
         quad(10, 210, 145, 265, 0xFF101010);
