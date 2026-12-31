@@ -119,28 +119,117 @@ void lamp(int x, int frame)
     quad(x - 9, 92, x + 11, 97, 0xFFE0F0FF);
 }
 
-/* Player car */
-void playerCar(int cx, int braking)
+/* Smoke effect */
+void smokeEffect(int cx, int frame, int damage)
 {
+    if (damage <= 0)
+        return;
+
+    int rise = (frame / 4) % 12;
+
+    quad(cx - 13 - rise / 2, 190 - rise,
+         cx - 3 - rise / 2, 200 - rise,
+         0xFF707070);
+
+    quad(cx + 3 + rise / 2, 184 - rise,
+         cx + 14 + rise / 2, 196 - rise,
+         0xFF909090);
+
+    if (damage >= 2)
+    {
+        quad(cx - 23, 184 - rise / 2,
+             cx - 12, 194 - rise / 2,
+             0xFF606060);
+
+        quad(cx + 12, 180 - rise / 2,
+             cx + 24, 192 - rise / 2,
+             0xFF707070);
+    }
+
+    if (damage >= 3)
+    {
+        quad(cx - 8, 174 - rise,
+             cx + 4, 186 - rise,
+             0xFF505050);
+
+        quad(cx + 5, 170 - rise,
+             cx + 16, 182 - rise,
+             0xFF606060);
+    }
+}
+
+/* Player car with damage levels */
+void playerCar(int cx, int braking, int damage)
+{
+    unsigned int bodyColor = 0xFF1010A8;
+    unsigned int hoodColor = 0xFF2020D8;
+    unsigned int windowColor = 0xFF607080;
+
+    if (damage == 1)
+    {
+        bodyColor = 0xFF303080;
+        hoodColor = 0xFF4040A0;
+        windowColor = 0xFF505860;
+    }
+    else if (damage == 2)
+    {
+        bodyColor = 0xFF303050;
+        hoodColor = 0xFF404060;
+        windowColor = 0xFF404040;
+    }
+    else if (damage >= 3)
+    {
+        bodyColor = 0xFF202020;
+        hoodColor = 0xFF303030;
+        windowColor = 0xFF303030;
+    }
+
+    /* Wheels */
     quad(cx - 37, 222, cx - 25, 263, 0xFF050505);
     quad(cx + 25, 222, cx + 37, 263, 0xFF050505);
 
-    quad(cx - 30, 218, cx + 30, 267, 0xFF1010A8);
+    /* Main body */
+    quad(cx - 30, 218, cx + 30, 267, bodyColor);
 
     quad(cx - 33, 235, cx - 29, 258, 0xFF3030D0);
     quad(cx + 29, 235, cx + 33, 258, 0xFF3030D0);
 
-    quad(cx - 24, 198, cx + 24, 239, 0xFF2020D8);
+    /* Hood */
+    quad(cx - 24, 198, cx + 24, 239, hoodColor);
 
-    quad(cx - 18, 203, cx + 18, 220, 0xFF607080);
+    /* Windows */
+    quad(cx - 18, 203, cx + 18, 220, windowColor);
     quad(cx - 20, 224, cx + 20, 237, 0xFF80909A);
 
+    /* Side details */
     quad(cx - 34, 220, cx - 26, 228, 0xFF101080);
     quad(cx + 26, 220, cx + 34, 228, 0xFF101080);
 
     quad(cx - 32, 215, cx + 32, 220, 0xFF080808);
     quad(cx - 27, 211, cx + 27, 215, 0xFF202020);
 
+    /* Damage marks */
+    if (damage >= 1)
+    {
+        quad(cx - 20, 201, cx - 8, 204, 0xFF202020);
+        quad(cx + 12, 226, cx + 20, 229, 0xFF303030);
+    }
+
+    if (damage >= 2)
+    {
+        quad(cx - 29, 238, cx - 18, 242, 0xFF101010);
+        quad(cx + 13, 203, cx + 22, 207, 0xFF101010);
+        quad(cx - 5, 230, cx + 8, 233, 0xFF202020);
+    }
+
+    if (damage >= 3)
+    {
+        quad(cx - 17, 198, cx - 5, 202, 0xFF101010);
+        quad(cx + 8, 218, cx + 22, 222, 0xFF101010);
+        quad(cx - 25, 250, cx - 12, 254, 0xFF101010);
+    }
+
+    /* Brake lights */
     if (braking)
     {
         quad(cx - 27, 253, cx - 17, 263, 0xFF2020FF);
@@ -158,34 +247,24 @@ void playerCar(int cx, int braking)
 /* Police car */
 void policeCar(int cx, int y, int frame)
 {
-    /* Wheels */
     quad(cx - 28, y + 23, cx - 20, y + 39, 0xFF050505);
     quad(cx + 20, y + 23, cx + 28, y + 39, 0xFF050505);
 
-    /* Body */
     quad(cx - 25, y + 13, cx + 25, y + 37, 0xFF101010);
 
-    /* White doors */
     quad(cx - 23, y + 22, cx - 8, y + 34, 0xFFF0F0F0);
     quad(cx + 8, y + 22, cx + 23, y + 34, 0xFFF0F0F0);
 
-    /* Windows */
     quad(cx - 17, y + 5, cx + 17, y + 23, 0xFF708090);
 
-    /* Hood */
     quad(cx - 22, y + 25, cx + 22, y + 36, 0xFF202020);
-
-    /* Grille */
     quad(cx - 10, y + 31, cx + 10, y + 35, 0xFF606060);
 
-    /* Headlights */
     quad(cx - 22, y + 29, cx - 16, y + 34, 0xFFFFFFA0);
     quad(cx + 16, y + 29, cx + 22, y + 34, 0xFFFFFFA0);
 
-    /* Siren base */
     quad(cx - 15, y + 1, cx + 15, y + 8, 0xFF202020);
 
-    /* Flashing siren */
     if ((frame / 8) % 2 == 0)
     {
         quad(cx - 13, y, cx - 2, y + 7, 0xFFFF1010);
@@ -239,6 +318,9 @@ int main(void)
     /* Collision cooldown */
     int collisionCooldown = 0;
 
+    /* Car damage: 0 to 3 */
+    int damage = 0;
+
     while (1)
     {
         sceCtrlReadBufferPositive(&pad, 1);
@@ -286,7 +368,7 @@ int main(void)
         if (rpm > 7400)
             rpm = 7400;
 
-        /* Reduce collision cooldown */
+        /* Collision cooldown */
         if (collisionCooldown > 0)
             collisionCooldown--;
 
@@ -311,7 +393,7 @@ int main(void)
                 policeChase = 20;
         }
 
-        /* Police collision */
+        /* Police collision and damage */
         if (policeChase >= 100 &&
             lane >= -35 && lane <= 35 &&
             collisionCooldown == 0)
@@ -321,14 +403,15 @@ int main(void)
             if (speed < 0)
                 speed = 0;
 
+            if (damage < 3)
+                damage++;
+
             policeChase = 55;
             collisionCooldown = 180;
         }
 
-        /* Police moves closer */
+        /* Police position */
         int policeY = 105 + policeChase * 45 / 100;
-
-        /* Police follows player's lane */
         int policeX = 240 - lane / 2;
 
         /* Start drawing */
@@ -384,8 +467,11 @@ int main(void)
         /* Police car */
         policeCar(policeX, policeY, frame);
 
-        /* Player car */
+        /* Player car position */
         int cx = 240 + lane;
+
+        /* Smoke behind damaged car */
+        smokeEffect(cx, frame, damage);
 
         /* Nitro flames */
         if (nitroActive)
@@ -397,9 +483,11 @@ int main(void)
             quad(cx + 14, 263, cx + 19, 272, 0xFFFFC080);
         }
 
+        /* Player car */
         playerCar(
             cx,
-            (pad.Buttons & PSP_CTRL_DOWN) != 0
+            (pad.Buttons & PSP_CTRL_DOWN) != 0,
+            damage
         );
 
         /* Police chase meter */
@@ -412,6 +500,27 @@ int main(void)
             24,
             0xFFFF2020
         );
+
+        /* Damage meter */
+        quad(165, 12, 300, 30, 0xFF080808);
+
+        quad(169, 16, 296, 26, 0xFF404040);
+
+        for (int i = 0; i < 3; i++)
+        {
+            unsigned int damageColor = 0xFF303030;
+
+            if (i < damage)
+                damageColor = 0xFFFF3030;
+
+            quad(
+                172 + i * 40,
+                18,
+                204 + i * 40,
+                24,
+                damageColor
+            );
+        }
 
         /* Police warning lights */
         if (policeChase >= 80)
