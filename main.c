@@ -64,7 +64,7 @@ void drawDigit(int x, int y, int number,
     if (m & 0x40) quad(x, y+mid-t/2, x+w, y+mid+t/2, color);
 }
 
-/* Draw money and repair cost */
+/* Draw number */
 void drawNumber(int x, int y, int number,
                 unsigned int color)
 {
@@ -179,7 +179,7 @@ void smokeEffect(int cx, int frame, int damage)
     }
 }
 
-/* Player car with damage levels */
+/* Player car */
 void playerCar(int cx, int braking, int damage)
 {
     unsigned int bodyColor = 0xFF1010A8;
@@ -310,7 +310,6 @@ void drawGarage(int money, int damage, int repairCost,
         GU_DEPTH_BUFFER_BIT
     );
 
-    /* Garage background */
     quad(0, 0, 480, 272, 0xFF101820);
     quad(15, 15, 465, 257, 0xFF202C3A);
 
@@ -319,15 +318,15 @@ void drawGarage(int money, int damage, int repairCost,
     quad(30, 30, 450, 34, 0xFF20A0FF);
     quad(30, 43, 450, 49, 0xFF304050);
 
-    /* Money panel */
+    /* Money */
     quad(35, 68, 445, 108, 0xFF080808);
     quad(42, 75, 438, 101, 0xFF203040);
-
     drawNumber(60, 78, money, 0xFF20FF80);
 
     /* Car preview */
     quad(120, 118, 360, 190, 0xFF080808);
     quad(130, 125, 350, 183, 0xFF303840);
+    playerCar(240, 0, damage);
 
     /* Damage meter */
     quad(35, 195, 445, 215, 0xFF080808);
@@ -348,7 +347,7 @@ void drawGarage(int money, int damage, int repairCost,
         );
     }
 
-    /* Repair price panel */
+    /* Repair price */
     quad(35, 222, 210, 250, 0xFF080808);
     drawNumber(45, 226, repairCost, 0xFFFFC040);
 
@@ -368,11 +367,58 @@ void drawGarage(int money, int damage, int repairCost,
     quad(350, 222, 445, 250, 0xFF502020);
     quad(357, 228, 438, 244, 0xFFB03030);
 
-    /* Small animated garage lights */
     if ((frame / 15) % 2 == 0)
         quad(40, 58, 440, 62, 0xFF20A0FF);
     else
         quad(40, 58, 440, 62, 0xFF205080);
+
+    sceGuFinish();
+    sceGuSync(0, 0);
+
+    sceDisplayWaitVblankStart();
+    sceGuSwapBuffers();
+}
+
+/* Race result screen */
+void drawRaceResult(int won, int money, int frame)
+{
+    sceGuStart(GU_DIRECT, list);
+
+    sceGuClearColor(0xFF101020);
+    sceGuClear(
+        GU_COLOR_BUFFER_BIT |
+        GU_DEPTH_BUFFER_BIT
+    );
+
+    quad(0, 0, 480, 272, 0xFF101820);
+    quad(50, 45, 430, 225, 0xFF202C3A);
+
+    if (won)
+    {
+        quad(70, 65, 410, 145, 0xFF105030);
+        quad(90, 80, 390, 90, 0xFFFFD020);
+        quad(110, 110, 370, 120, 0xFF20FF80);
+
+        /* Victory decorations */
+        for (int i = 0; i < 8; i++)
+        {
+            int x = 90 + i * 40;
+            quad(x, 150, x + 12, 165, 0xFFFFD020);
+        }
+
+        /* Reward panel */
+        quad(90, 175, 390, 210, 0xFF080808);
+        drawNumber(125, 183, 2000, 0xFF20FF80);
+    }
+    else
+    {
+        quad(70, 65, 410, 145, 0xFF702020);
+        quad(90, 80, 390, 90, 0xFFFF3030);
+        quad(110, 110, 370, 120, 0xFFB03030);
+
+        quad(90, 175, 390, 210, 0xFF080808);
+        drawNumber(125, 183, money, 0xFFFFC040);
+    }
 
     sceGuFinish();
     sceGuSync(0, 0);
@@ -418,17 +464,27 @@ int main(void)
 
     /* Police chase */
     int policeChase = 20;
-
-    /* Collision cooldown */
     int collisionCooldown = 0;
 
     /* Car damage */
     int damage = 0;
 
-    /* Garage system */
+    /* Garage */
     int money = 5000;
     int inGarage = 0;
     int repairCost = 0;
+
+    /* Race system */
+    int raceState = 0;
+    /* 0 = not started
+       1 = racing
+       2 = won
+       3 = lost */
+
+    int raceTime = 3600;
+    int raceDistance = 0;
+    int raceRemainder = 0;
+    int raceReward = 2000;
 
     /* Button detection */
     unsigned int oldButtons = 0;
@@ -439,6 +495,17 @@ int main(void)
 
         int pressed = pad.Buttons & ~oldButtons;
         oldButtons = pad.Buttons;
+
+        /* Start or restart race */
+        if (!inGarage &&
+            (pressed & PSP_CTRL_SQUARE) &&
+            raceState != 1)
+        {
+            raceState = 1;
+            raceTime = 3600;
+            raceDistance = 0;
+            raceRemainder = 0;
+        }
 
         /* Enter garage */
         if (!inGarage &&
@@ -489,6 +556,27 @@ int main(void)
             continue;
         }
 
+        /* Race result screen */
+        if (raceState == 2 || raceState == 3)
+        {
+            drawRaceResult(
+                raceState == 2,
+                money,
+                frame
+            );
+
+            frame++;
+
+            if ((pad.Buttons & PSP_CTRL_START) &&
+                (pad.Buttons & PSP_CTRL_SELECT))
+            {
+                break;
+            }
+
+            sceKernelDelayThread(16667);
+            continue;
+        }
+
         /* Driving controls */
         if (pad.Buttons & PSP_CTRL_UP)
             speed += 2;
@@ -533,6 +621,32 @@ int main(void)
 
         if (rpm > 7400)
             rpm = 7400;
+
+        /* Race progress */
+        if (raceState == 1)
+        {
+            if (raceTime > 0)
+                raceTime--;
+
+            raceRemainder += speed;
+
+            if (raceRemainder >= 600)
+            {
+                raceDistance += raceRemainder / 600;
+                raceRemainder %= 600;
+            }
+
+            if (raceDistance >= 600)
+            {
+                raceDistance = 600;
+                raceState = 2;
+                money += raceReward;
+            }
+            else if (raceTime <= 0)
+            {
+                raceState = 3;
+            }
+        }
 
         /* Collision cooldown */
         if (collisionCooldown > 0)
@@ -632,13 +746,36 @@ int main(void)
             );
         }
 
+        /* Finish line */
+        if (raceState == 1 &&
+            raceDistance > 450)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                unsigned int c;
+
+                if (i % 2 == 0)
+                    c = 0xFFFFFFFF;
+                else
+                    c = 0xFF101010;
+
+                quad(
+                    i * 48,
+                    115,
+                    i * 48 + 24,
+                    123,
+                    c
+                );
+            }
+        }
+
         /* Police car */
         policeCar(policeX, policeY, frame);
 
         /* Player car position */
         int cx = 240 + lane;
 
-        /* Smoke behind damaged car */
+        /* Smoke */
         smokeEffect(cx, frame, damage);
 
         /* Nitro flames */
@@ -704,6 +841,31 @@ int main(void)
                 quad(325, 14, 395, 30, 0xFF303060);
                 quad(400, 14, 470, 30, 0xFF2020FF);
             }
+        }
+
+        /* Race HUD */
+        if (raceState == 1)
+        {
+            /* Distance bar */
+            quad(155, 38, 325, 57, 0xFF080808);
+            quad(165, 45, 315, 57, 0xFF404040);
+
+            quad(
+                168, 48,
+                168 + raceDistance * 144 / 600,
+                54,
+                0xFF20D0FF
+            );
+
+            /* Time bar */
+            quad(165, 65, 315, 82, 0xFF202020);
+
+            quad(
+                168, 69,
+                168 + raceTime * 144 / 3600,
+                77,
+                0xFFFFA020
+            );
         }
 
         /* Speedometer */
