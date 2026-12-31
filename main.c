@@ -1,4 +1,3 @@
-
 #include <pspkernel.h>
 #include <pspgu.h>
 #include <pspdisplay.h>
@@ -307,29 +306,67 @@ void rivalQuad(int cx, int y,
     );
 }
 
-/* Rival car */
-void rivalCar(int cx, int y, int frame, int scale)
+/* Rival car: boss uses black and purple */
+void rivalCar(int cx, int y, int frame,
+              int scale, int boss)
 {
-    rivalQuad(cx, y, -23, 17, -16, 32, scale, 0xFF050505);
-    rivalQuad(cx, y, 16, 17, 23, 32, scale, 0xFF050505);
+    unsigned int body = 0xFFB02020;
+    unsigned int hood = 0xFFE03030;
+    unsigned int stripe = 0xFF701010;
 
-    rivalQuad(cx, y, -20, 13, 20, 31, scale, 0xFFB02020);
-    rivalQuad(cx, y, -17, 18, 17, 30, scale, 0xFFE03030);
-
-    rivalQuad(cx, y, -14, 5, 14, 20, scale, 0xFF607080);
-    rivalQuad(cx, y, -10, 7, 10, 17, scale, 0xFF203040);
-
-    rivalQuad(cx, y, -13, 3, 13, 8, scale, 0xFFB02020);
-
-    rivalQuad(cx, y, -18, 28, -10, 31, scale, 0xFFFFD040);
-    rivalQuad(cx, y, 10, 28, 18, 31, scale, 0xFFFFD040);
-
-    rivalQuad(cx, y, -18, 14, 18, 17, scale, 0xFF701010);
-
-    if ((frame / 12) % 2 == 0)
+    if (boss)
     {
-        rivalQuad(cx, y, -17, 27, -11, 31, scale, 0xFFFF3030);
-        rivalQuad(cx, y, 11, 27, 17, 31, scale, 0xFFFF3030);
+        body = 0xFF181020;
+        hood = 0xFF502080;
+        stripe = 0xFFB040FF;
+    }
+
+    rivalQuad(cx, y, -23, 17, -16, 32,
+              scale, 0xFF050505);
+    rivalQuad(cx, y, 16, 17, 23, 32,
+              scale, 0xFF050505);
+
+    rivalQuad(cx, y, -20, 13, 20, 31,
+              scale, body);
+    rivalQuad(cx, y, -17, 18, 17, 30,
+              scale, hood);
+
+    rivalQuad(cx, y, -14, 5, 14, 20,
+              scale, 0xFF607080);
+    rivalQuad(cx, y, -10, 7, 10, 17,
+              scale, 0xFF203040);
+
+    rivalQuad(cx, y, -13, 3, 13, 8,
+              scale, body);
+
+    rivalQuad(cx, y, -18, 28, -10, 31,
+              scale, 0xFFFFD040);
+    rivalQuad(cx, y, 10, 28, 18, 31,
+              scale, 0xFFFFD040);
+
+    rivalQuad(cx, y, -18, 14, 18, 17,
+              scale, stripe);
+
+    if (boss)
+    {
+        rivalQuad(cx, y, -20, 12, -15, 29,
+                  scale, 0xFFB040FF);
+        rivalQuad(cx, y, 15, 12, 20, 29,
+                  scale, 0xFFB040FF);
+
+        if ((frame / 6) % 2 == 0)
+            rivalQuad(cx, y, -12, 1, 12, 5,
+                      scale, 0xFFFF40FF);
+        else
+            rivalQuad(cx, y, -12, 1, 12, 5,
+                      scale, 0xFF7020A0);
+    }
+    else if ((frame / 12) % 2 == 0)
+    {
+        rivalQuad(cx, y, -17, 27, -11, 31,
+                  scale, 0xFFFF3030);
+        rivalQuad(cx, y, 11, 27, 17, 31,
+                  scale, 0xFFFF3030);
     }
 }
 
@@ -443,9 +480,10 @@ void drawGarage(int money, int damage, int repairCost,
     sceGuSwapBuffers();
 }
 
-/* Race result */
+/* Race result with special Boss victory */
 void drawRaceResult(int won, int money, int reward,
-                    int blacklistRank, int frame)
+                    int blacklistRank, int frame,
+                    int boss)
 {
     sceGuStart(GU_DIRECT, list);
 
@@ -457,29 +495,50 @@ void drawRaceResult(int won, int money, int reward,
 
     if (won)
     {
-        quad(55, 40, 425, 115, 0xFF105030);
-        quad(75, 55, 405, 65, 0xFFFFD020);
-        quad(95, 85, 385, 95, 0xFF20FF80);
-
-        for (int i = 0; i < 8; i++)
+        if (boss)
         {
-            int x = 75 + i * 40;
-            quad(x, 125, x + 12, 140, 0xFFFFD020);
-        }
+            quad(55, 40, 425, 115, 0xFF301050);
+            quad(75, 55, 405, 65, 0xFFFF40FF);
+            quad(95, 85, 385, 95, 0xFFB040FF);
 
-        quad(55, 150, 425, 185, 0xFF080808);
-        drawNumber(80, 158, reward, 0xFF20FF80);
+            for (int i = 0; i < 10; i++)
+            {
+                int x = 65 + i * 35;
+                quad(x, 125, x + 12, 140, 0xFFFFD020);
+            }
 
-        quad(55, 195, 425, 230, 0xFF080808);
+            quad(55, 150, 425, 185, 0xFF080808);
+            drawNumber(80, 158, reward, 0xFF20FF80);
 
-        if (blacklistRank > MAX_BLACKLIST)
-        {
-            quad(70, 205, 410, 220, 0xFFFFD020);
+            quad(55, 195, 425, 230, 0xFF080808);
+            quad(75, 205, 405, 220, 0xFFFF40FF);
         }
         else
         {
-            drawNumber(80, 203, blacklistRank, 0xFFFFD020);
-            quad(145, 205, 405, 220, 0xFF20A0FF);
+            quad(55, 40, 425, 115, 0xFF105030);
+            quad(75, 55, 405, 65, 0xFFFFD020);
+            quad(95, 85, 385, 95, 0xFF20FF80);
+
+            for (int i = 0; i < 8; i++)
+            {
+                int x = 75 + i * 40;
+                quad(x, 125, x + 12, 140, 0xFFFFD020);
+            }
+
+            quad(55, 150, 425, 185, 0xFF080808);
+            drawNumber(80, 158, reward, 0xFF20FF80);
+
+            quad(55, 195, 425, 230, 0xFF080808);
+
+            if (blacklistRank > MAX_BLACKLIST)
+            {
+                quad(70, 205, 410, 220, 0xFFFFD020);
+            }
+            else
+            {
+                drawNumber(80, 203, blacklistRank, 0xFFFFD020);
+                quad(145, 205, 405, 220, 0xFF20A0FF);
+            }
         }
     }
     else
@@ -566,6 +625,9 @@ int main(void)
     int rivalSpeed = 140;
     int rivalLane = 0;
 
+    /* Boss challenge */
+    int bossChallenge = 0;
+
     /* Collision */
     int rivalCollisionCooldown = 0;
     int impactTimer = 0;
@@ -597,11 +659,18 @@ int main(void)
             rivalCollisionCooldown = 0;
             impactTimer = 0;
 
-            /* Reward increases for each Blacklist rival */
-            raceReward = 2000 + (blacklistRank - 1) * 1000;
+            bossChallenge = (blacklistRank == MAX_BLACKLIST);
 
-            /* Rival gets faster at higher Blacklist ranks */
-            rivalSpeed = 140 + (blacklistRank - 1) * 8;
+            if (bossChallenge)
+            {
+                raceReward = 25000;
+                rivalSpeed = 220;
+            }
+            else
+            {
+                raceReward = 2000 + (blacklistRank - 1) * 1000;
+                rivalSpeed = 140 + (blacklistRank - 1) * 8;
+            }
         }
 
         /* Enter garage */
@@ -647,7 +716,8 @@ int main(void)
                 money,
                 raceReward,
                 blacklistRank,
-                frame
+                frame,
+                bossChallenge
             );
 
             frame++;
@@ -718,18 +788,37 @@ int main(void)
                 raceRemainder %= 600;
             }
 
-            /* Rival speed pattern and difficulty */
+            /* Boss speed and aggressive behavior */
             int rivalPattern = (frame / 150) % 4;
-            int rivalBase = 140 + (blacklistRank - 1) * 8;
+            int rivalBase;
 
-            if (rivalPattern == 0)
-                rivalSpeed = rivalBase - 8;
-            else if (rivalPattern == 1)
-                rivalSpeed = rivalBase + 10;
-            else if (rivalPattern == 2)
-                rivalSpeed = rivalBase + 20;
+            if (bossChallenge)
+                rivalBase = 220;
             else
-                rivalSpeed = rivalBase - 2;
+                rivalBase = 140 + (blacklistRank - 1) * 8;
+
+            if (bossChallenge)
+            {
+                if (rivalPattern == 0)
+                    rivalSpeed = rivalBase + 15;
+                else if (rivalPattern == 1)
+                    rivalSpeed = rivalBase + 30;
+                else if (rivalPattern == 2)
+                    rivalSpeed = rivalBase + 45;
+                else
+                    rivalSpeed = rivalBase + 20;
+            }
+            else
+            {
+                if (rivalPattern == 0)
+                    rivalSpeed = rivalBase - 8;
+                else if (rivalPattern == 1)
+                    rivalSpeed = rivalBase + 10;
+                else if (rivalPattern == 2)
+                    rivalSpeed = rivalBase + 20;
+                else
+                    rivalSpeed = rivalBase - 2;
+            }
 
             /* Rival distance */
             rivalRemainder += rivalSpeed;
@@ -741,16 +830,32 @@ int main(void)
             }
 
             /* Rival lane changes */
-            int lanePattern = (frame / 75) % 4;
+            if (bossChallenge)
+            {
+                int lanePattern = (frame / 35) % 4;
 
-            if (lanePattern == 0)
-                rivalLane = -55;
-            else if (lanePattern == 1)
-                rivalLane = 45;
-            else if (lanePattern == 2)
-                rivalLane = 55;
+                if (lanePattern == 0)
+                    rivalLane = -60;
+                else if (lanePattern == 1)
+                    rivalLane = 60;
+                else if (lanePattern == 2)
+                    rivalLane = 45;
+                else
+                    rivalLane = -45;
+            }
             else
-                rivalLane = -45;
+            {
+                int lanePattern = (frame / 75) % 4;
+
+                if (lanePattern == 0)
+                    rivalLane = -55;
+                else if (lanePattern == 1)
+                    rivalLane = 45;
+                else if (lanePattern == 2)
+                    rivalLane = 55;
+                else
+                    rivalLane = -45;
+            }
 
             /* Finish check */
             if (raceDistance >= 600)
@@ -959,7 +1064,26 @@ int main(void)
 
         /* Rival */
         if (raceState == 1)
-            rivalCar(rivalX, rivalY, frame, rivalScale);
+        {
+            rivalCar(
+                rivalX,
+                rivalY,
+                frame,
+                rivalScale,
+                bossChallenge
+            );
+        }
+
+        /* Boss warning banner */
+        if (bossChallenge && raceState == 1)
+        {
+            quad(165, 12, 315, 32, 0xFF180820);
+
+            if ((frame / 8) % 2 == 0)
+                quad(170, 17, 310, 27, 0xFFFF40FF);
+            else
+                quad(170, 17, 310, 27, 0xFF7020A0);
+        }
 
         /* Police */
         policeCar(policeX, policeY, frame);
@@ -1071,7 +1195,7 @@ int main(void)
                 43,
                 rivalMarker + 2,
                 58,
-                0xFFFF3030
+                bossChallenge ? 0xFFFF40FF : 0xFFFF3030
             );
 
             /* Time bar */
@@ -1097,7 +1221,8 @@ int main(void)
                 0xFFFFD020
             );
 
-            quad(255, 94, 270, 104, 0xFFFF3030);
+            quad(255, 94, 270, 104,
+                 bossChallenge ? 0xFFB040FF : 0xFFFF3030);
         }
 
         /* Blacklist completed indicator */
