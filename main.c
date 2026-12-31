@@ -292,37 +292,51 @@ void policeCar(int cx, int y, int frame)
     }
 }
 
-/* Rival car */
-void rivalCar(int cx, int y, int frame)
+/* Scaled rival rectangle */
+void rivalQuad(int cx, int y,
+               int x1, int y1, int x2, int y2,
+               int scale, unsigned int color)
+{
+    quad(
+        cx + x1 * scale,
+        y + y1 * scale,
+        cx + x2 * scale,
+        y + y2 * scale,
+        color
+    );
+}
+
+/* Stage 7.1 rival car */
+void rivalCar(int cx, int y, int frame, int scale)
 {
     /* Wheels */
-    quad(cx - 23, y + 17, cx - 16, y + 32, 0xFF050505);
-    quad(cx + 16, y + 17, cx + 23, y + 32, 0xFF050505);
+    rivalQuad(cx, y, -23, 17, -16, 32, scale, 0xFF050505);
+    rivalQuad(cx, y, 16, 17, 23, 32, scale, 0xFF050505);
 
     /* Body */
-    quad(cx - 20, y + 13, cx + 20, y + 31, 0xFFB02020);
+    rivalQuad(cx, y, -20, 13, 20, 31, scale, 0xFFB02020);
 
     /* Front hood */
-    quad(cx - 17, y + 18, cx + 17, y + 30, 0xFFE03030);
+    rivalQuad(cx, y, -17, 18, 17, 30, scale, 0xFFE03030);
 
     /* Windows */
-    quad(cx - 14, y + 5, cx + 14, y + 20, 0xFF607080);
-    quad(cx - 10, y + 7, cx + 10, y + 17, 0xFF203040);
+    rivalQuad(cx, y, -14, 5, 14, 20, scale, 0xFF607080);
+    rivalQuad(cx, y, -10, 7, 10, 17, scale, 0xFF203040);
 
     /* Roof */
-    quad(cx - 13, y + 3, cx + 13, y + 8, 0xFFB02020);
+    rivalQuad(cx, y, -13, 3, 13, 8, scale, 0xFFB02020);
 
     /* Details */
-    quad(cx - 18, y + 28, cx - 10, y + 31, 0xFFFFD040);
-    quad(cx + 10, y + 28, cx + 18, y + 31, 0xFFFFD040);
+    rivalQuad(cx, y, -18, 28, -10, 31, scale, 0xFFFFD040);
+    rivalQuad(cx, y, 10, 28, 18, 31, scale, 0xFFFFD040);
 
-    quad(cx - 18, y + 14, cx + 18, y + 17, 0xFF701010);
+    rivalQuad(cx, y, -18, 14, 18, 17, scale, 0xFF701010);
 
-    /* Rival rear lights */
+    /* Rear lights */
     if ((frame / 12) % 2 == 0)
     {
-        quad(cx - 17, y + 27, cx - 11, y + 31, 0xFFFF3030);
-        quad(cx + 11, y + 27, cx + 17, y + 31, 0xFFFF3030);
+        rivalQuad(cx, y, -17, 27, -11, 31, scale, 0xFFFF3030);
+        rivalQuad(cx, y, 11, 27, 17, 31, scale, 0xFFFF3030);
     }
 }
 
@@ -333,10 +347,7 @@ void drawGarage(int money, int damage, int repairCost,
     sceGuStart(GU_DIRECT, list);
 
     sceGuClearColor(0xFF101020);
-    sceGuClear(
-        GU_COLOR_BUFFER_BIT |
-        GU_DEPTH_BUFFER_BIT
-    );
+    sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
     quad(0, 0, 480, 272, 0xFF101820);
     quad(15, 15, 465, 257, 0xFF202C3A);
@@ -400,10 +411,7 @@ void drawRaceResult(int won, int money, int frame)
     sceGuStart(GU_DIRECT, list);
 
     sceGuClearColor(0xFF101020);
-    sceGuClear(
-        GU_COLOR_BUFFER_BIT |
-        GU_DEPTH_BUFFER_BIT
-    );
+    sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
     quad(0, 0, 480, 272, 0xFF101820);
     quad(50, 45, 430, 225, 0xFF202C3A);
@@ -489,17 +497,12 @@ int main(void)
 
     /* Race system */
     int raceState = 0;
-    /* 0 = not started
-       1 = racing
-       2 = won
-       3 = lost */
-
     int raceTime = 3600;
     int raceDistance = 0;
     int raceRemainder = 0;
     int raceReward = 2000;
 
-    /* Stage 7 rival system */
+    /* Stage 7.1 rival system */
     int rivalDistance = 0;
     int rivalRemainder = 0;
     int rivalSpeed = 140;
@@ -525,10 +528,10 @@ int main(void)
             raceDistance = 0;
             raceRemainder = 0;
 
-            /* Reset rival */
             rivalDistance = 0;
             rivalRemainder = 0;
             rivalSpeed = 140;
+            rivalLane = 0;
         }
 
         /* Enter garage */
@@ -554,25 +557,15 @@ int main(void)
             }
 
             if (pressed & PSP_CTRL_CIRCLE)
-            {
                 inGarage = 0;
-            }
 
             if ((pad.Buttons & PSP_CTRL_START) &&
                 (pad.Buttons & PSP_CTRL_SELECT))
-            {
                 break;
-            }
 
-            drawGarage(
-                money,
-                damage,
-                repairCost,
-                frame
-            );
+            drawGarage(money, damage, repairCost, frame);
 
             frame++;
-
             sceKernelDelayThread(16667);
             continue;
         }
@@ -580,19 +573,13 @@ int main(void)
         /* Race result screen */
         if (raceState == 2 || raceState == 3)
         {
-            drawRaceResult(
-                raceState == 2,
-                money,
-                frame
-            );
+            drawRaceResult(raceState == 2, money, frame);
 
             frame++;
 
             if ((pad.Buttons & PSP_CTRL_START) &&
                 (pad.Buttons & PSP_CTRL_SELECT))
-            {
                 break;
-            }
 
             sceKernelDelayThread(16667);
             continue;
@@ -614,8 +601,7 @@ int main(void)
         /* Nitro */
         nitroActive = 0;
 
-        if ((pad.Buttons & PSP_CTRL_CIRCLE) &&
-            nitro > 0)
+        if ((pad.Buttons & PSP_CTRL_CIRCLE) && nitro > 0)
         {
             nitroActive = 1;
             nitro -= 2;
@@ -633,8 +619,7 @@ int main(void)
         if (lane < -70) lane = -70;
         if (lane > 70) lane = 70;
 
-        if (speed > 0 &&
-            !(pad.Buttons & PSP_CTRL_UP))
+        if (speed > 0 && !(pad.Buttons & PSP_CTRL_UP))
             speed--;
 
         /* RPM */
@@ -658,15 +643,15 @@ int main(void)
                 raceRemainder %= 600;
             }
 
-            /* Rival speed changes during race */
-            int rivalPattern = (frame / 180) % 4;
+            /* Rival speed changes */
+            int rivalPattern = (frame / 150) % 4;
 
             if (rivalPattern == 0)
                 rivalSpeed = 132;
             else if (rivalPattern == 1)
-                rivalSpeed = 145;
+                rivalSpeed = 150;
             else if (rivalPattern == 2)
-                rivalSpeed = 155;
+                rivalSpeed = 160;
             else
                 rivalSpeed = 138;
 
@@ -679,15 +664,17 @@ int main(void)
                 rivalRemainder %= 600;
             }
 
-            /* Rival changes lane */
-            int lanePattern = (frame / 100) % 3;
+            /* More visible lane changes */
+            int lanePattern = (frame / 75) % 4;
 
             if (lanePattern == 0)
-                rivalLane = -38;
+                rivalLane = -55;
             else if (lanePattern == 1)
-                rivalLane = 0;
+                rivalLane = 45;
+            else if (lanePattern == 2)
+                rivalLane = 55;
             else
-                rivalLane = 38;
+                rivalLane = -45;
 
             /* Finish check */
             if (raceDistance >= 600)
@@ -763,25 +750,30 @@ int main(void)
         /* Player position */
         int cx = 240 + lane;
 
-        /* Rival screen position */
+        /* Stage 7.1 rival projection */
         int rivalGap = rivalDistance - raceDistance;
 
-        int rivalY = 120;
+        /*
+           Rival ahead = appears farther away.
+           Player ahead = rival appears closer.
+        */
+        int rivalY = 155 - rivalGap * 5;
 
-        if (rivalGap > 0)
-            rivalY = 190 - rivalGap * 75 / 220;
-        else
-            rivalY = 190 + (-rivalGap) / 3;
+        if (rivalY < 120)
+            rivalY = 120;
 
-        if (rivalY < 115)
-            rivalY = 115;
-
-        if (rivalY > 205)
-            rivalY = 205;
+        if (rivalY > 185)
+            rivalY = 185;
 
         int rivalX = 240 + rivalLane;
 
-        /* Player position in race */
+        /* Rival size */
+        int rivalScale = 1;
+
+        if (rivalY >= 165)
+            rivalScale = 2;
+
+        /* Player position */
         int playerPosition = 2;
 
         if (raceDistance >= rivalDistance)
@@ -791,10 +783,7 @@ int main(void)
         sceGuStart(GU_DIRECT, list);
 
         sceGuClearColor(0xFF101020);
-        sceGuClear(
-            GU_COLOR_BUFFER_BIT |
-            GU_DEPTH_BUFFER_BIT
-        );
+        sceGuClear(GU_COLOR_BUFFER_BIT | GU_DEPTH_BUFFER_BIT);
 
         /* Sky */
         quad(0, 0, 480, 145, 0xFF10182D);
@@ -840,8 +829,7 @@ int main(void)
         }
 
         /* Finish line */
-        if (raceState == 1 &&
-            raceDistance > 450)
+        if (raceState == 1 && raceDistance > 450)
         {
             for (int i = 0; i < 10; i++)
             {
@@ -852,20 +840,14 @@ int main(void)
                 else
                     c = 0xFF101010;
 
-                quad(
-                    i * 48,
-                    115,
-                    i * 48 + 24,
-                    123,
-                    c
-                );
+                quad(i * 48, 115, i * 48 + 24, 123, c);
             }
         }
 
         /* Rival car */
         if (raceState == 1)
         {
-            rivalCar(rivalX, rivalY, frame);
+            rivalCar(rivalX, rivalY, frame, rivalScale);
         }
 
         /* Police car */
@@ -984,10 +966,8 @@ int main(void)
             /* Position panel */
             quad(180, 88, 300, 110, 0xFF080808);
 
-            /* Blue player marker */
             quad(190, 94, 205, 104, 0xFF2020FF);
 
-            /* Position number */
             drawDigit(
                 220,
                 90,
@@ -996,7 +976,6 @@ int main(void)
                 0xFFFFD020
             );
 
-            /* Rival marker */
             quad(255, 94, 270, 104, 0xFFFF3030);
         }
 
